@@ -4,3 +4,6 @@ export * from './schemas/user.js';
 export * from './schemas/auth.js';
 export * from './schemas/problem.js';
 export * from './schemas/task.js';
+export * from './schemas/dashboard.js';
+export * from './schemas/notification.js';
+export * from './schemas/history.js';

@@ -200,6 +200,9 @@ describe('tarefas', () => {
         (i: { action: string }) => i.action,
       );
       expect(actions).toEqual(['STATUS_CHANGED', 'CREATED']);
+
+      const column = await client.get('/tasks?status=IN_PROGRESS&sort=position:asc').expect(200);
+      expect(column.body.items.map((t: { title: string }) => t.title)).toEqual(['A', 'B']);
     });
   });
 

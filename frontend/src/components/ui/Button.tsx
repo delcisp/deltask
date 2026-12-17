@@ -49,8 +49,15 @@ export function Button({
       aria-busy={loading || undefined}
       {...props}
     >
-      {loading && <Loader2 className="animate-spin" aria-hidden />}
-      {children}
+      {/* Com asChild, o Slot exige um único filho: o indicador de carregamento fica de fora. */}
+      {asChild ? (
+        children
+      ) : (
+        <>
+          {loading && <Loader2 className="animate-spin" aria-hidden />}
+          {children}
+        </>
+      )}
     </Comp>
   );
 }

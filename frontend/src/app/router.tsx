@@ -9,6 +9,16 @@ import { LoginPage } from '@/pages/LoginPage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
 import { RegisterPage } from '@/pages/RegisterPage';
 
+const TasksPage = lazy(() => import('@/pages/TasksPage').then((m) => ({ default: m.TasksPage })));
+const KanbanPage = lazy(() =>
+  import('@/pages/KanbanPage').then((m) => ({ default: m.KanbanPage })),
+);
+const CalendarPage = lazy(() =>
+  import('@/pages/CalendarPage').then((m) => ({ default: m.CalendarPage })),
+);
+const HistoryPage = lazy(() =>
+  import('@/pages/HistoryPage').then((m) => ({ default: m.HistoryPage })),
+);
 const SettingsPage = lazy(() =>
   import('@/pages/SettingsPage').then((m) => ({ default: m.SettingsPage })),
 );
@@ -37,6 +47,10 @@ export const router = createBrowserRouter([
         element: <AppShell />,
         children: [
           { path: '/', element: <DashboardPage /> },
+          { path: '/tasks', element: lazyPage(<TasksPage />) },
+          { path: '/kanban', element: lazyPage(<KanbanPage />) },
+          { path: '/calendar', element: lazyPage(<CalendarPage />) },
+          { path: '/history', element: lazyPage(<HistoryPage />) },
           { path: '/settings', element: lazyPage(<SettingsPage />) },
         ],
       },

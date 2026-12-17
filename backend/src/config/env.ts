@@ -25,6 +25,8 @@ const envSchema = z.object({
     .enum(['true', 'false'])
     .default('true')
     .transform((v) => v === 'true'),
+  /** Intervalo do job de avisos de vencimento e atraso (ADR-010). */
+  NOTIFICATION_JOB_INTERVAL_MINUTES: z.coerce.number().int().min(1).max(60).default(5),
   TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(0),
 });
 

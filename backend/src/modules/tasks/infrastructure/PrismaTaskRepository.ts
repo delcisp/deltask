@@ -29,7 +29,11 @@ export class PrismaTaskRepository implements TaskRepository {
   async create(
     userId: string,
     data: NewTaskData,
-    options: { idempotencyKey?: string; source: HistoryEntryData['source'] },
+    options: {
+      idempotencyKey?: string;
+      source: HistoryEntryData['source'];
+      completedNotification?: boolean;
+    },
   ): Promise<{ task: TaskRecord; created: boolean }> {
     try {
       const task = await this.db.$transaction(async (tx) => {
@@ -52,6 +56,20 @@ export class PrismaTaskRepository implements TaskRepository {
             status: created.status,
           },
         });
+        if (options.completedNotification && created.completedAt) {
+          await tx.notification.createMany({
+            data: [
+              {
+                userId,
+                taskId: created.id,
+                type: 'COMPLETED',
+                title: `Tarefa concluída: ${created.title}`.slice(0, 200),
+                dedupeKey: `COMPLETED:${created.id}:${created.completedAt.toISOString()}`,
+              },
+            ],
+            skipDuplicates: true,
+          });
+        }
         return created;
       });
       return { task, created: true };
@@ -110,6 +128,12 @@ export class PrismaTaskRepository implements TaskRepository {
       if (!change) return current;
       const updated = await tx.task.update({ where: { id }, data: change.data });
       if (change.history) await writeHistory(tx, userId, id, change.history);
+      if (change.notification) {
+        await tx.notification.createMany({
+          data: [{ userId, taskId: id, ...change.notification }],
+          skipDuplicates: true,
+        });
+      }
       return updated;
     });
   }
@@ -228,6 +252,8 @@ function orderBy(sort: TaskSort): Prisma.TaskOrderByWithRelationInput[] {
       return [{ dueDate: { sort: direction, nulls: 'last' } }, ...tieBreak];
     case 'priority':
       return [{ priority: direction }, { dueDate: { sort: 'asc', nulls: 'last' } }, ...tieBreak];
+    case 'position':
+      return [{ position: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }];
     case 'createdAt':
       return [{ createdAt: direction }, { id: 'asc' }];
     default:
@@ -237,4 +263,22 @@ function orderBy(sort: TaskSort): Prisma.TaskOrderByWithRelationInput[] {
 
 function isUniqueViolation(error: unknown): boolean {
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
+}
+
+/** Só aliases curtos e fixos entram no SQL bruto. */
+type SqlAlias = 't' | 'u';
+
+/**
+ * Prazo efetivo em SQL (RF-TASK-07, ADR-008): o instante, para tarefas com hora; a meia-noite
+ * do dia seguinte no fuso do usuário, para tarefas de dia inteiro. Recebe os aliases da
+ * tabela "Task" e da tabela "User" na consulta.
+ */
+export function deadlineSql(task: SqlAlias, user: SqlAlias): Prisma.Sql {
+  if (!/^[a-z]+$/.test(task) || !/^[a-z]+$/.test(user)) throw new Error('Alias SQL inválido');
+  const t = Prisma.raw(`"${task}"`);
+  const u = Prisma.raw(`"${user}"`);
+  return Prisma.sql`
+    CASE WHEN ${t}."dueHasTime" THEN ${t}."dueDate"
+         ELSE ((${t}."dueDate" AT TIME ZONE 'UTC')::date + 1)::timestamp AT TIME ZONE ${u}."timezone"
+    END`;
 }
