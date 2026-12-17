@@ -64,6 +64,21 @@ export type TaskListFilter = {
   search?: string;
 };
 
+export type MutationPlan = (
+  task: TaskRecord,
+  ctx: MutationContext,
+) => Promise<TaskChange> | TaskChange;
+
+/** Passo de um lote atômico (`batch`). */
+export type BatchStep =
+  | {
+      kind: 'create';
+      data: NewTaskData;
+      idempotencyKey?: string;
+      completedNotification?: boolean;
+    }
+  | { kind: 'mutate'; id: string; expectedUpdatedAt?: Date; plan: MutationPlan };
+
 export interface TaskRepository {
   /**
    * Cria a tarefa e o histórico na mesma transação. Com `idempotencyKey`, uma repetição (ou
@@ -86,11 +101,16 @@ export interface TaskRepository {
     options: { sort: TaskSort; page: number; pageSize: number },
   ): Promise<{ items: TaskRecord[]; total: number }>;
   /** Trava a linha, aplica o plano e grava o histórico numa única transação. */
-  mutate(
+  mutate(userId: string, id: string, plan: MutationPlan): Promise<TaskRecord | null>;
+  /**
+   * Executa todos os passos numa transação. Tarefa inexistente → NotFoundError; tarefa
+   * alterada desde `expectedUpdatedAt` → TaskChangedError. Qualquer erro desfaz o lote.
+   */
+  batch(
     userId: string,
-    id: string,
-    plan: (task: TaskRecord, ctx: MutationContext) => Promise<TaskChange> | TaskChange,
-  ): Promise<TaskRecord | null>;
+    steps: BatchStep[],
+    options: { source: ChangeSource },
+  ): Promise<TaskRecord[]>;
   history(userId: string, taskId: string): Promise<HistoryEntryRecord[]>;
   listByDue(userId: string, due: DueRange): Promise<TaskRecord[]>;
 }

@@ -30,7 +30,10 @@ import {
   type TaskRecord,
 } from '../domain/Task.js';
 import type {
+  BatchStep,
   DueRange,
+  MutationPlan,
+  NewTaskData,
   TaskChange,
   TaskEventNotification,
   TaskListFilter,
@@ -57,22 +60,11 @@ export class TaskService {
     options: MutationOptions & { idempotencyKey?: string } = {},
   ): Promise<{ task: Task; created: boolean }> {
     const now = this.clock.now();
-    const { task, created } = await this.tasks.create(
-      userId,
-      {
-        title: input.title,
-        description: input.description ?? null,
-        priority: input.priority,
-        status: input.status,
-        ...parseDueDate(input.dueDate ?? null),
-        completedAt: input.status === 'COMPLETED' ? now : null,
-      },
-      {
-        source: options.source ?? 'USER',
-        idempotencyKey: options.idempotencyKey,
-        completedNotification: input.status === 'COMPLETED',
-      },
-    );
+    const { task, created } = await this.tasks.create(userId, newTaskData(input, now), {
+      source: options.source ?? 'USER',
+      idempotencyKey: options.idempotencyKey,
+      completedNotification: input.status === 'COMPLETED',
+    });
     return { task: await this.present(userId, task), created };
   }
 
@@ -119,29 +111,7 @@ export class TaskService {
     input: UpdateTaskData,
     options: MutationOptions = {},
   ): Promise<Task> {
-    const now = this.clock.now();
-    const source = options.source ?? 'USER';
-    return this.mutate(userId, id, async (task, ctx) => {
-      const data: TaskUpdateData = {};
-      if (input.title !== undefined) data.title = input.title;
-      if (input.description !== undefined) data.description = input.description;
-      if (input.priority !== undefined) data.priority = input.priority;
-      if (input.dueDate !== undefined) Object.assign(data, parseDueDate(input.dueDate));
-      if (input.status !== undefined && input.status !== task.status) {
-        Object.assign(data, changeStatus(task, input.status, now));
-        data.position = await ctx.nextPosition(input.status);
-      }
-
-      const after = { ...task, ...data };
-      const changes = diff(snapshot(task), snapshot(after));
-      if (!changes) return null;
-      const action = data.status ? statusAction(task.status, data.status) : 'UPDATED';
-      return {
-        data,
-        history: { action, source, ...changes },
-        notification: completedNotification(task, data),
-      };
-    });
+    return this.mutate(userId, id, updatePlan(input, this.clock.now(), options.source ?? 'USER'));
   }
 
   /** Kanban: muda a coluna e/ou a posição. Mover dentro da coluna não gera histórico. */
@@ -163,29 +133,59 @@ export class TaskService {
 
   /** Atalho idempotente: concluir uma tarefa já concluída não muda nada. */
   async complete(userId: string, id: string, options: MutationOptions = {}): Promise<Task> {
-    const now = this.clock.now();
-    return this.mutate(userId, id, async (task, ctx) =>
-      task.status === 'COMPLETED'
-        ? null
-        : planStatusChange(task, 'COMPLETED', now, options.source ?? 'USER', {
-            position: await ctx.nextPosition('COMPLETED'),
-          }),
-    );
+    return this.mutate(userId, id, completePlan(this.clock.now(), options.source ?? 'USER'));
   }
 
   /** Soft delete (RF-TASK-02): a tarefa some das consultas e o histórico registra a exclusão. */
   async delete(userId: string, id: string, options: MutationOptions = {}): Promise<void> {
-    const now = this.clock.now();
-    const deleted = await this.tasks.mutate(userId, id, (task) => ({
-      data: { deletedAt: now },
-      history: {
-        action: 'DELETED',
-        source: options.source ?? 'USER',
-        previousData: snapshot(task),
-        newData: null,
-      },
-    }));
+    const deleted = await this.tasks.mutate(
+      userId,
+      id,
+      deletePlan(this.clock.now(), options.source ?? 'USER'),
+    );
     if (!deleted) throw new NotFoundError('Tarefa');
+  }
+
+  /**
+   * Várias operações numa única transação: tudo ou nada (database.md §6). Usado pelas ações
+   * confirmadas do assistente. Com `expectedUpdatedAt`, uma tarefa alterada desde a prévia
+   * cancela o lote inteiro com 409.
+   */
+  async applyBatch(
+    userId: string,
+    operations: TaskBatchOperation[],
+    options: MutationOptions = {},
+  ): Promise<{ operation: TaskBatchOperation; task: Task }[]> {
+    const now = this.clock.now();
+    const source = options.source ?? 'USER';
+    const steps: BatchStep[] = operations.map((op) => {
+      if (op.kind === 'create') {
+        return {
+          kind: 'create',
+          data: newTaskData(op.input, now),
+          idempotencyKey: op.idempotencyKey,
+          completedNotification: op.input.status === 'COMPLETED',
+        };
+      }
+      const plan =
+        op.kind === 'update'
+          ? updatePlan(op.input, now, source)
+          : op.kind === 'complete'
+            ? completePlan(now, source)
+            : deletePlan(now, source);
+      return {
+        kind: 'mutate',
+        id: op.id,
+        expectedUpdatedAt: op.expectedUpdatedAt ? new Date(op.expectedUpdatedAt) : undefined,
+        plan,
+      };
+    });
+    const records = await this.tasks.batch(userId, steps, { source });
+    const timeZone = await this.timeZoneOf(userId);
+    return records.map((record, i) => ({
+      operation: operations[i]!,
+      task: toTaskDto(record, now, timeZone),
+    }));
   }
 
   async history(userId: string, id: string): Promise<TaskHistoryEntry[]> {
@@ -229,6 +229,63 @@ export class TaskService {
   private async present(userId: string, task: TaskRecord): Promise<Task> {
     return toTaskDto(task, this.clock.now(), await this.timeZoneOf(userId));
   }
+}
+
+export type TaskBatchOperation =
+  | { kind: 'create'; input: CreateTaskData; idempotencyKey?: string }
+  | { kind: 'update'; id: string; input: UpdateTaskData; expectedUpdatedAt?: string }
+  | { kind: 'complete'; id: string; expectedUpdatedAt?: string }
+  | { kind: 'delete'; id: string; expectedUpdatedAt?: string };
+
+function newTaskData(input: CreateTaskData, now: Date): NewTaskData {
+  return {
+    title: input.title,
+    description: input.description ?? null,
+    priority: input.priority,
+    status: input.status,
+    ...parseDueDate(input.dueDate ?? null),
+    completedAt: input.status === 'COMPLETED' ? now : null,
+  };
+}
+
+function updatePlan(input: UpdateTaskData, now: Date, source: ChangeSource): MutationPlan {
+  return async (task, ctx) => {
+    const data: TaskUpdateData = {};
+    if (input.title !== undefined) data.title = input.title;
+    if (input.description !== undefined) data.description = input.description;
+    if (input.priority !== undefined) data.priority = input.priority;
+    if (input.dueDate !== undefined) Object.assign(data, parseDueDate(input.dueDate));
+    if (input.status !== undefined && input.status !== task.status) {
+      Object.assign(data, changeStatus(task, input.status, now));
+      data.position = await ctx.nextPosition(input.status);
+    }
+
+    const after = { ...task, ...data };
+    const changes = diff(snapshot(task), snapshot(after));
+    if (!changes) return null;
+    const action = data.status ? statusAction(task.status, data.status) : 'UPDATED';
+    return {
+      data,
+      history: { action, source, ...changes },
+      notification: completedNotification(task, data),
+    };
+  };
+}
+
+function completePlan(now: Date, source: ChangeSource): MutationPlan {
+  return async (task, ctx) =>
+    task.status === 'COMPLETED'
+      ? null
+      : planStatusChange(task, 'COMPLETED', now, source, {
+          position: await ctx.nextPosition('COMPLETED'),
+        });
+}
+
+function deletePlan(now: Date, source: ChangeSource): MutationPlan {
+  return (task) => ({
+    data: { deletedAt: now },
+    history: { action: 'DELETED', source, previousData: snapshot(task), newData: null },
+  });
 }
 
 function planStatusChange(

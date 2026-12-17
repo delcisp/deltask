@@ -1,18 +1,19 @@
 import type { TaskSort } from '@deltask/shared';
 import { Prisma } from '../../../generated/prisma/client.js';
 import type { Database } from '../../../infrastructure/prisma/client.js';
+import { NotFoundError } from '../../../shared/errors/AppError.js';
 import type {
+  BatchStep,
   DueRange,
   HistoryEntryData,
   HistoryEntryRecord,
-  MutationContext,
+  MutationPlan,
   NewTaskData,
-  TaskChange,
   TaskListFilter,
   TaskRepository,
 } from '../application/TaskRepository.js';
 import { OPEN_STATUSES, POSITION_GAP, type TaskRecord } from '../domain/Task.js';
-import { IdempotencyKeyReusedError } from '../domain/errors.js';
+import { IdempotencyKeyReusedError, TaskChangedError } from '../domain/errors.js';
 
 type Tx = Prisma.TransactionClient;
 
@@ -36,42 +37,7 @@ export class PrismaTaskRepository implements TaskRepository {
     },
   ): Promise<{ task: TaskRecord; created: boolean }> {
     try {
-      const task = await this.db.$transaction(async (tx) => {
-        const created = await tx.task.create({
-          data: {
-            ...data,
-            userId,
-            idempotencyKey: options.idempotencyKey ?? null,
-            position: await nextPosition(tx, userId, data.status),
-          },
-        });
-        await writeHistory(tx, userId, created.id, {
-          action: 'CREATED',
-          source: options.source,
-          previousData: null,
-          newData: {
-            title: created.title,
-            description: created.description,
-            priority: created.priority,
-            status: created.status,
-          },
-        });
-        if (options.completedNotification && created.completedAt) {
-          await tx.notification.createMany({
-            data: [
-              {
-                userId,
-                taskId: created.id,
-                type: 'COMPLETED',
-                title: `Tarefa concluída: ${created.title}`.slice(0, 200),
-                dedupeKey: `COMPLETED:${created.id}:${created.completedAt.toISOString()}`,
-              },
-            ],
-            skipDuplicates: true,
-          });
-        }
-        return created;
-      });
+      const task = await this.db.$transaction((tx) => createInTx(tx, userId, data, options));
       return { task, created: true };
     } catch (error) {
       if (options.idempotencyKey && isUniqueViolation(error)) {
@@ -109,32 +75,46 @@ export class PrismaTaskRepository implements TaskRepository {
     return { items, total };
   }
 
-  async mutate(
+  async mutate(userId: string, id: string, plan: MutationPlan): Promise<TaskRecord | null> {
+    return this.db.$transaction((tx) => mutateInTx(tx, userId, id, plan));
+  }
+
+  async batch(
     userId: string,
-    id: string,
-    plan: (task: TaskRecord, ctx: MutationContext) => Promise<TaskChange> | TaskChange,
-  ): Promise<TaskRecord | null> {
+    steps: BatchStep[],
+    options: { source: HistoryEntryData['source'] },
+  ): Promise<TaskRecord[]> {
     return this.db.$transaction(async (tx) => {
-      // Trava a linha: dois cliques ou abas simultâneas aplicam as mudanças em fila.
-      const locked = await tx.$queryRaw<{ id: string }[]>`
-        SELECT "id" FROM "Task"
-        WHERE "id" = ${id}::uuid AND "userId" = ${userId}::uuid AND "deletedAt" IS NULL
-        FOR UPDATE`;
-      if (locked.length === 0) return null;
-      const current = await tx.task.findUniqueOrThrow({ where: { id } });
-      const change = await plan(current, {
-        nextPosition: (status) => nextPosition(tx, userId, status),
-      });
-      if (!change) return current;
-      const updated = await tx.task.update({ where: { id }, data: change.data });
-      if (change.history) await writeHistory(tx, userId, id, change.history);
-      if (change.notification) {
-        await tx.notification.createMany({
-          data: [{ userId, taskId: id, ...change.notification }],
-          skipDuplicates: true,
+      const results: TaskRecord[] = [];
+      for (const step of steps) {
+        if (step.kind === 'create') {
+          // Repetição de um lote já executado: devolve a tarefa criada antes, sem duplicar.
+          const existing = step.idempotencyKey
+            ? await tx.task.findFirst({ where: { userId, idempotencyKey: step.idempotencyKey } })
+            : null;
+          results.push(
+            existing ??
+              (await createInTx(tx, userId, step.data, {
+                source: options.source,
+                idempotencyKey: step.idempotencyKey,
+                completedNotification: step.completedNotification,
+              })),
+          );
+          continue;
+        }
+        const task = await mutateInTx(tx, userId, step.id, (current, ctx) => {
+          if (
+            step.expectedUpdatedAt &&
+            current.updatedAt.getTime() !== step.expectedUpdatedAt.getTime()
+          ) {
+            throw new TaskChangedError();
+          }
+          return step.plan(current, ctx);
         });
+        if (!task) throw new NotFoundError('Tarefa');
+        results.push(task);
       }
-      return updated;
+      return results;
     });
   }
 
@@ -201,6 +181,80 @@ export class PrismaTaskRepository implements TaskRepository {
       LIMIT ${SEARCH_LIMIT}`;
     return rows.map((row) => row.id);
   }
+}
+
+async function createInTx(
+  tx: Tx,
+  userId: string,
+  data: NewTaskData,
+  options: {
+    idempotencyKey?: string;
+    source: HistoryEntryData['source'];
+    completedNotification?: boolean;
+  },
+): Promise<TaskRecord> {
+  const created = await tx.task.create({
+    data: {
+      ...data,
+      userId,
+      idempotencyKey: options.idempotencyKey ?? null,
+      position: await nextPosition(tx, userId, data.status),
+    },
+  });
+  await writeHistory(tx, userId, created.id, {
+    action: 'CREATED',
+    source: options.source,
+    previousData: null,
+    newData: {
+      title: created.title,
+      description: created.description,
+      priority: created.priority,
+      status: created.status,
+    },
+  });
+  if (options.completedNotification && created.completedAt) {
+    await tx.notification.createMany({
+      data: [
+        {
+          userId,
+          taskId: created.id,
+          type: 'COMPLETED',
+          title: `Tarefa concluída: ${created.title}`.slice(0, 200),
+          dedupeKey: `COMPLETED:${created.id}:${created.completedAt.toISOString()}`,
+        },
+      ],
+      skipDuplicates: true,
+    });
+  }
+  return created;
+}
+
+/** Trava a linha: dois cliques ou abas simultâneas aplicam as mudanças em fila. */
+async function mutateInTx(
+  tx: Tx,
+  userId: string,
+  id: string,
+  plan: MutationPlan,
+): Promise<TaskRecord | null> {
+  const locked = await tx.$queryRaw<{ id: string }[]>`
+    SELECT "id" FROM "Task"
+    WHERE "id" = ${id}::uuid AND "userId" = ${userId}::uuid AND "deletedAt" IS NULL
+    FOR UPDATE`;
+  if (locked.length === 0) return null;
+  const current = await tx.task.findUniqueOrThrow({ where: { id } });
+  const change = await plan(current, {
+    nextPosition: (status) => nextPosition(tx, userId, status),
+  });
+  if (!change) return current;
+  const updated = await tx.task.update({ where: { id }, data: change.data });
+  if (change.history) await writeHistory(tx, userId, id, change.history);
+  if (change.notification) {
+    await tx.notification.createMany({
+      data: [{ userId, taskId: id, ...change.notification }],
+      skipDuplicates: true,
+    });
+  }
+  return updated;
 }
 
 async function nextPosition(tx: Tx, userId: string, status: TaskRecord['status']) {
