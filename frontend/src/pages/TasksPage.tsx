@@ -1,11 +1,12 @@
 import { Plus } from 'lucide-react';
-import { useCallback, useMemo } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 import { useSearchParams } from 'react-router';
 import { PageHeader } from '@/components/common/PageHeader';
 import { EmptyState, ErrorState } from '@/components/common/States';
 import { Button } from '@/components/ui/Button';
 import { Skeleton } from '@/components/ui/Skeleton';
-import type { TaskListParams } from '@/features/tasks/api';
+import { tasksApi, type TaskListParams } from '@/features/tasks/api';
+import { toast } from '@/components/ui/Toaster';
 import { Pagination } from '@/features/tasks/Pagination';
 import { useTaskList } from '@/features/tasks/queries';
 import { TaskFilters } from '@/features/tasks/TaskFilters';
@@ -47,6 +48,25 @@ export function TasksPage() {
 
   const list = useTaskList(params);
   const { actions, dialogs } = useTaskDialogs();
+
+  // `?task=<id>` abre o detalhe (links dos chips do assistente).
+  const linkedTask = searchParams.get('task');
+  const openTask = actions.open;
+  useEffect(() => {
+    if (!linkedTask) return;
+    tasksApi
+      .get(linkedTask)
+      .then(openTask)
+      .catch(() => toast.error('Essa tarefa não existe mais.'));
+    setSearchParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        next.delete('task');
+        return next;
+      },
+      { replace: true },
+    );
+  }, [linkedTask, openTask, setSearchParams]);
   const filtered = Boolean(params.q || params.status || params.priority || params.overdue);
 
   return (

@@ -1,5 +1,5 @@
 import type { Task, TaskStatus } from '@deltask/shared';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { DeleteTaskDialog } from './DeleteTaskDialog';
 import { TaskDetailDialog } from './TaskDetailDialog';
 import { TaskFormDialog } from './TaskFormDialog';
@@ -12,19 +12,23 @@ export function useTaskDialogs() {
   const [detail, setDetail] = useState<Task | null>(null);
   const [toDelete, setToDelete] = useState<Task | null>(null);
 
-  const actions = {
-    create: (defaults?: { status?: TaskStatus; date?: string }) =>
-      setForm({ task: null, defaults }),
-    edit: (task: Task) => {
-      setDetail(null);
-      setForm({ task });
-    },
-    open: (task: Task) => setDetail(task),
-    remove: (task: Task) => {
-      setDetail(null);
-      setToDelete(task);
-    },
-  };
+  // Funções estáveis: podem entrar em dependências de efeitos.
+  const actions = useMemo(
+    () => ({
+      create: (defaults?: { status?: TaskStatus; date?: string }) =>
+        setForm({ task: null, defaults }),
+      edit: (task: Task) => {
+        setDetail(null);
+        setForm({ task });
+      },
+      open: (task: Task) => setDetail(task),
+      remove: (task: Task) => {
+        setDetail(null);
+        setToDelete(task);
+      },
+    }),
+    [],
+  );
 
   const dialogs = (
     <>
