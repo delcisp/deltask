@@ -27,6 +27,11 @@ import {
 } from './modules/notifications/index.js';
 import { createTasksRouter, type TaskService } from './modules/tasks/index.js';
 import { createUsersRouter, type UserService } from './modules/users/index.js';
+import {
+  createAssistantRouter,
+  type AssistantRateLimit,
+  type AssistantService,
+} from './modules/assistant/index.js';
 
 export type AppDeps = {
   logger: Logger;
@@ -43,6 +48,8 @@ export type AppDeps = {
   analyticsService: AnalyticsService;
   notificationService: NotificationService;
   historyService: HistoryService;
+  assistantService: AssistantService;
+  assistantRateLimit: AssistantRateLimit;
 };
 
 /** Monta o Express a partir das dependências. Os testes injetam as suas. */
@@ -118,6 +125,14 @@ export function createApp(deps: AppDeps): Express {
     createNotificationsRouter({ notifications: deps.notificationService }),
   );
   app.use('/api/v1/history', authenticate, createHistoryRouter({ history: deps.historyService }));
+  app.use(
+    '/api/v1/assistant',
+    authenticate,
+    createAssistantRouter({
+      assistant: deps.assistantService,
+      messageRateLimit: deps.assistantRateLimit,
+    }),
+  );
 
   if (deps.enableSwagger) {
     const document = buildOpenApiDocument();

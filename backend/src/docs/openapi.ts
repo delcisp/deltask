@@ -28,6 +28,20 @@ import {
   updatePreferencesInputSchema,
   updateProfileInputSchema,
   userSchema,
+  agentRunDetailSchema,
+  agentRunPageSchema,
+  confirmPendingActionResponseSchema,
+  conversationPageSchema,
+  conversationSchema,
+  createConversationInputSchema,
+  listConversationsQuerySchema,
+  listMessagesQuerySchema,
+  listRunsQuerySchema,
+  messagePageSchema,
+  providersResponseSchema,
+  renameConversationInputSchema,
+  sendMessageInputSchema,
+  sendMessageResponseSchema,
 } from '@deltask/shared';
 import { z, type ZodType } from 'zod';
 
@@ -311,6 +325,102 @@ export function buildOpenApiDocument() {
     security: secured,
     request: { query: listTaskHistoryQuerySchema },
     responses: { 200: json(taskHistoryPageSchema), 422: problem('Filtro inválido') },
+  });
+
+  const idParams = { params: z.object({ id: z.uuid() }) };
+  const assistantPath = (
+    method: 'get' | 'post' | 'patch' | 'delete',
+    path: string,
+    summary: string,
+    config: { request?: object; responses: Record<number, object> },
+  ) =>
+    registry.registerPath({
+      method,
+      path: `${BASE}/assistant${path}`,
+      tags: ['Assistant'],
+      summary,
+      security: secured,
+      request: config.request,
+      responses: config.responses,
+    });
+
+  assistantPath(
+    'get',
+    '/providers',
+    'Provedores configurados, status, cota de hoje (sem chaves nem URLs)',
+    {
+      responses: { 200: json(providersResponseSchema) },
+    },
+  );
+  assistantPath('get', '/conversations', 'Lista as conversas (`?q=` busca no título)', {
+    request: { query: listConversationsQuerySchema },
+    responses: { 200: json(conversationPageSchema) },
+  });
+  assistantPath('post', '/conversations', 'Cria uma conversa', {
+    request: body(createConversationInputSchema),
+    responses: { 201: json(conversationSchema, 'Criada') },
+  });
+  assistantPath('patch', '/conversations/{id}', 'Renomeia', {
+    request: { ...idParams, ...body(renameConversationInputSchema) },
+    responses: { 200: json(conversationSchema), 404: problem('Conversa não encontrada') },
+  });
+  assistantPath('delete', '/conversations/{id}', 'Exclui a conversa e as mensagens', {
+    request: idParams,
+    responses: { 204: { description: 'Excluída' }, 404: problem('Conversa não encontrada') },
+  });
+  assistantPath(
+    'get',
+    '/conversations/{id}/messages',
+    'Mensagens visíveis, com ações e cartão de confirmação',
+    {
+      request: { ...idParams, query: listMessagesQuerySchema },
+      responses: { 200: json(messagePageSchema), 404: problem('Conversa não encontrada') },
+    },
+  );
+  assistantPath('post', '/conversations/{id}/messages', 'Envia uma mensagem ao Deltask AI', {
+    request: { ...idParams, ...body(sendMessageInputSchema) },
+    responses: {
+      200: json(sendMessageResponseSchema),
+      404: problem('Conversa não encontrada'),
+      422: problem('Mensagem vazia ou com mais de 2.000 caracteres'),
+      429: problem(
+        'Limite por minuto, limite diário do usuário (AI_USER_QUOTA) ou cota do provedor (AI_QUOTA_EXCEEDED)',
+      ),
+      503: problem(
+        'Nenhum provedor configurado (AI_NOT_CONFIGURED) ou disponível (AI_UNAVAILABLE)',
+      ),
+    },
+  });
+  assistantPath(
+    'post',
+    '/pending-actions/{id}/confirm',
+    'Confirma a ação pendente (exclusão ou lote)',
+    {
+      request: idParams,
+      responses: {
+        200: json(confirmPendingActionResponseSchema),
+        404: problem('Ação não encontrada'),
+        409: problem(
+          'Já resolvida, expirada (PENDING_ACTION_CLOSED) ou tarefa alterada depois da prévia (TASK_CHANGED)',
+        ),
+      },
+    },
+  );
+  assistantPath('post', '/pending-actions/{id}/reject', 'Recusa a ação pendente', {
+    request: idParams,
+    responses: {
+      204: { description: 'Recusada' },
+      404: problem('Ação não encontrada'),
+      409: problem('Já resolvida'),
+    },
+  });
+  assistantPath('get', '/runs', 'Execuções do agente (Histórico → Agente)', {
+    request: { query: listRunsQuerySchema },
+    responses: { 200: json(agentRunPageSchema), 422: problem('Filtro inválido') },
+  });
+  assistantPath('get', '/runs/{id}', 'Trace completo de uma execução (AI Activity Trace)', {
+    request: idParams,
+    responses: { 200: json(agentRunDetailSchema), 404: problem('Execução não encontrada') },
   });
 
   return new OpenApiGeneratorV31(registry.definitions).generateDocument({

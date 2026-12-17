@@ -3,7 +3,7 @@ import type { Express } from 'express';
 import request from 'supertest';
 import { createApp } from '../../src/app.js';
 import { loadEnv } from '../../src/config/env.js';
-import { buildContainer } from '../../src/container.js';
+import { buildContainer, type ContainerOverrides } from '../../src/container.js';
 import { createPrismaClient, type Database } from '../../src/infrastructure/prisma/client.js';
 import { BcryptPasswordHasher } from '../../src/infrastructure/security/PasswordHasher.js';
 import type { RateLimitConfig } from '../../src/middleware/rateLimit.js';
@@ -44,7 +44,13 @@ const relaxedLimits: RateLimitConfig = {
 };
 
 export function buildTestApp(
-  options: { clock?: Clock; rateLimits?: RateLimitConfig } = {},
+  options: {
+    clock?: Clock;
+    rateLimits?: RateLimitConfig;
+    ai?: ContainerOverrides['ai'];
+    assistantRateLimit?: ContainerOverrides['assistantRateLimit'];
+    env?: Record<string, string>;
+  } = {},
 ): Express {
   const env = loadEnv({
     ...process.env,
@@ -53,12 +59,17 @@ export function buildTestApp(
     DATABASE_URL: process.env.TEST_DATABASE_URL,
     WEB_ORIGIN,
     JWT_SECRET: 'test-secret-with-at-least-thirty-two-characters!!',
+    ...options.env,
   });
   const { appDeps } = buildContainer(env, {
     db: testDb(),
     hasher: new BcryptPasswordHasher(4),
     ...(options.clock && { clock: options.clock }),
     rateLimits: options.rateLimits ?? relaxedLimits,
+    // Testes nunca chamam um provedor real: sem `ai`, nenhum provedor fica configurado.
+    ai: options.ai ?? { providers: new Map() },
+    assistantRateLimit: options.assistantRateLimit ?? { windowMs: 60_000, limit: 1_000 },
+    sleep: async () => {},
   });
   return createApp(appDeps);
 }
