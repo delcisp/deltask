@@ -1,0 +1,57 @@
+import { lazy, Suspense } from 'react';
+import { createBrowserRouter } from 'react-router';
+import { FullPageLoader } from '@/components/common/FullPageLoader';
+import { GuestRoute, ProtectedRoute } from '@/features/auth/ProtectedRoute';
+import { AppShell } from '@/layouts/AppShell';
+import { AuthLayout } from '@/layouts/AuthLayout';
+import { DashboardPage } from '@/pages/DashboardPage';
+import { LoginPage } from '@/pages/LoginPage';
+import { NotFoundPage } from '@/pages/NotFoundPage';
+import { RegisterPage } from '@/pages/RegisterPage';
+
+const SettingsPage = lazy(() =>
+  import('@/pages/SettingsPage').then((m) => ({ default: m.SettingsPage })),
+);
+
+const lazyPage = (element: React.ReactNode) => (
+  <Suspense fallback={<FullPageLoader />}>{element}</Suspense>
+);
+
+export const router = createBrowserRouter([
+  {
+    element: <GuestRoute />,
+    children: [
+      {
+        element: <AuthLayout />,
+        children: [
+          { path: '/login', element: <LoginPage /> },
+          { path: '/register', element: <RegisterPage /> },
+        ],
+      },
+    ],
+  },
+  {
+    element: <ProtectedRoute />,
+    children: [
+      {
+        element: <AppShell />,
+        children: [
+          { path: '/', element: <DashboardPage /> },
+          { path: '/settings', element: lazyPage(<SettingsPage />) },
+        ],
+      },
+    ],
+  },
+  // Vitrine do Design System: só existe no build de desenvolvimento.
+  ...(import.meta.env.DEV
+    ? [
+        {
+          path: '/dev/design-system',
+          lazy: async () => ({
+            Component: (await import('@/pages/DesignSystemPage')).DesignSystemPage,
+          }),
+        },
+      ]
+    : []),
+  { path: '*', element: <NotFoundPage /> },
+]);

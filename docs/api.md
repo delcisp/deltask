@@ -10,98 +10,121 @@
 - Erros no formato RFC 9457 (`application/problem+json`):
 
 ```json
-{ "type": "https://deltask.dev/errors/validation", "title": "Validation failed",
-  "status": 422, "code": "VALIDATION_ERROR", "requestId": "01J...",
-  "errors": [{ "path": "title", "message": "Obrigatório" }] }
+{
+  "type": "https://deltask.dev/errors/validation",
+  "title": "Validation failed",
+  "status": 422,
+  "code": "VALIDATION_ERROR",
+  "requestId": "01J...",
+  "errors": [{ "path": "title", "message": "Obrigatório" }]
+}
 ```
 
-| Status | Quando |
-|---|---|
-| 400 | JSON malformado |
-| 401 | Sem token, token inválido ou expirado |
-| 404 | Não existe **ou** pertence a outro usuário |
-| 409 | Conflito: e-mail em uso, transição de status inválida, tarefa alterada desde a prévia |
-| 410 | `PendingAction` expirada |
-| 422 | Validação (Zod) |
-| 429 | Rate limit ou cota de IA (`code: AI_QUOTA_EXCEEDED`, com `retryAt`) |
-| 502 / 503 | Provedor de IA com erro / indisponível (`code: AI_PROVIDER_UNAVAILABLE`) |
+| Status    | Quando                                                                                |
+| --------- | ------------------------------------------------------------------------------------- |
+| 400       | JSON malformado                                                                       |
+| 401       | Sem token, token inválido ou expirado                                                 |
+| 404       | Não existe **ou** pertence a outro usuário                                            |
+| 409       | Conflito: e-mail em uso, transição de status inválida, tarefa alterada desde a prévia |
+| 410       | `PendingAction` expirada                                                              |
+| 422       | Validação (Zod)                                                                       |
+| 429       | Rate limit ou cota de IA (`code: AI_QUOTA_EXCEEDED`, com `retryAt`)                   |
+| 502 / 503 | Provedor de IA com erro / indisponível (`code: AI_PROVIDER_UNAVAILABLE`)              |
 
 ## 2. Autenticação e usuário
 
-| Método | Rota | Corpo | Resposta |
-|---|---|---|---|
-| POST | `/auth/register` | `{ name, email, password, timezone? }` | 201 `{ user, accessToken }` + cookie de refresh |
-| POST | `/auth/login` | `{ email, password }` | 200 `{ user, accessToken }` + cookie |
-| POST | `/auth/refresh` | (cookie) | 200 `{ accessToken }` + cookie novo |
-| POST | `/auth/logout` | (cookie) | 204 |
-| GET | `/users/me` | | `{ id, name, email, timezone, theme, aiProvider, dueSoonHours, createdAt }` |
-| PATCH | `/users/me` | `{ name?, email?, timezone?, currentPassword? }` (e-mail exige senha) | `{ user }` |
-| PATCH | `/users/me/preferences` | `{ theme?, aiProvider?, dueSoonHours? }` | `{ user }` |
-| PATCH | `/users/me/password` | `{ currentPassword, newPassword }` | 204 (revoga outras sessões) |
-| DELETE | `/users/me` | `{ currentPassword }` | 204 |
+| Método | Rota                    | Corpo                                                                                             | Resposta                                                                            |
+| ------ | ----------------------- | ------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| POST   | `/auth/register`        | `{ name, email, password, timezone? }`                                                            | 201 `{ user, accessToken }` + cookie de refresh                                     |
+| POST   | `/auth/login`           | `{ email, password }`                                                                             | 200 `{ user, accessToken }` + cookie                                                |
+| POST   | `/auth/refresh`         | (cookie)                                                                                          | 200 `{ accessToken }` + cookie novo                                                 |
+| POST   | `/auth/logout`          | (cookie)                                                                                          | 204                                                                                 |
+| GET    | `/users/me`             |                                                                                                   | `User`: `{ id, name, email, timezone, theme, aiProvider, dueSoonHours, createdAt }` |
+| PATCH  | `/users/me`             | `{ name?, email?, timezone?, currentPassword? }` (e-mail exige senha: 422 sem ela, 403 se errada) | `User`                                                                              |
+| PATCH  | `/users/me/preferences` | `{ theme?, aiProvider?, dueSoonHours? }`                                                          | `User`                                                                              |
+| PATCH  | `/users/me/password`    | `{ currentPassword, newPassword }`                                                                | 200 `{ accessToken }` + cookie novo (revoga todas as sessões e abre uma nova)       |
+| DELETE | `/users/me`             | `{ currentPassword }`                                                                             | 204                                                                                 |
 
 ## 3. Tarefas
 
-| Método | Rota | Descrição |
-|---|---|---|
-| GET | `/tasks` | `?status=&priority=&dueFrom=&dueTo=&overdue=true&q=&sort=dueDate:asc&page=&pageSize=` |
-| POST | `/tasks` | `{ title, description?, priority?, status?, dueDate? }` → 201. Aceita `Idempotency-Key` |
-| GET | `/tasks/:id` | Detalhe |
-| PATCH | `/tasks/:id` | Campos parciais; `null` limpa `description` e `dueDate` |
-| DELETE | `/tasks/:id` | Soft delete → 204 |
-| PATCH | `/tasks/:id/status` | `{ status, position? }` (Kanban) |
-| POST | `/tasks/:id/complete` | Atalho idempotente |
-| GET | `/tasks/:id/history` | Linha do tempo da tarefa |
-| GET | `/calendar` | `?from=&to=` (até 62 dias) → `{ days: { "2026-12-21": Task[] } }` no fuso do usuário |
+| Método | Rota                  | Descrição                                                                               |
+| ------ | --------------------- | --------------------------------------------------------------------------------------- |
+| GET    | `/tasks`              | `?status=&priority=&dueFrom=&dueTo=&overdue=true&q=&sort=dueDate:asc&page=&pageSize=`   |
+| POST   | `/tasks`              | `{ title, description?, priority?, status?, dueDate? }` → 201. Aceita `Idempotency-Key` |
+| GET    | `/tasks/:id`          | Detalhe                                                                                 |
+| PATCH  | `/tasks/:id`          | Campos parciais; `null` limpa `description` e `dueDate`                                 |
+| DELETE | `/tasks/:id`          | Soft delete → 204                                                                       |
+| PATCH  | `/tasks/:id/status`   | `{ status, position? }` (Kanban)                                                        |
+| POST   | `/tasks/:id/complete` | Atalho idempotente                                                                      |
+| GET    | `/tasks/:id/history`  | Linha do tempo da tarefa                                                                |
+| GET    | `/calendar`           | `?from=&to=` (até 62 dias) → `{ days: { "2026-12-21": Task[] } }` no fuso do usuário    |
 
 Formato de `Task`:
+
 ```json
-{ "id": "…", "title": "Estudar Node.js", "description": null, "priority": "MEDIUM",
-  "status": "PENDING", "dueDate": "2026-12-18", "dueHasTime": false, "isOverdue": false,
-  "position": 1024, "completedAt": null, "createdAt": "…", "updatedAt": "…" }
+{
+  "id": "…",
+  "title": "Estudar Node.js",
+  "description": null,
+  "priority": "MEDIUM",
+  "status": "PENDING",
+  "dueDate": "2026-12-18",
+  "dueHasTime": false,
+  "isOverdue": false,
+  "position": 1024,
+  "completedAt": null,
+  "createdAt": "…",
+  "updatedAt": "…"
+}
 ```
 
 ## 4. Dashboard
 
-| Método | Rota | Resposta |
-|---|---|---|
-| GET | `/dashboard/summary` | `{ total, pending, inProgress, completed, cancelled, overdue, byPriority: { LOW, MEDIUM, HIGH, URGENT } }` |
-| GET | `/dashboard/productivity` | `?range=7d\|30d` → `{ completedPerDay: [{ date, count }], onTimeRate, streakDays }` |
-| GET | `/dashboard/activity` | Últimos 10 eventos (tarefas e agente) |
-| GET | `/dashboard/upcoming` | Próximos prazos (7 dias) |
+| Método | Rota                      | Resposta                                                                                                   |
+| ------ | ------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| GET    | `/dashboard/summary`      | `{ total, pending, inProgress, completed, cancelled, overdue, byPriority: { LOW, MEDIUM, HIGH, URGENT } }` |
+| GET    | `/dashboard/productivity` | `?range=7d\|30d` → `{ completedPerDay: [{ date, count }], onTimeRate, streakDays }`                        |
+| GET    | `/dashboard/activity`     | Últimos 10 eventos (tarefas e agente)                                                                      |
+| GET    | `/dashboard/upcoming`     | Próximos prazos (7 dias)                                                                                   |
 
 ## 5. Notificações
 
-| Método | Rota | Descrição |
-|---|---|---|
-| GET | `/notifications` | `?unread=true&page=` → itens + `unreadCount` |
-| POST | `/notifications/:id/read` | 204 |
-| POST | `/notifications/read-all` | 204 |
+| Método | Rota                      | Descrição                                    |
+| ------ | ------------------------- | -------------------------------------------- |
+| GET    | `/notifications`          | `?unread=true&page=` → itens + `unreadCount` |
+| POST   | `/notifications/:id/read` | 204                                          |
+| POST   | `/notifications/read-all` | 204                                          |
 
 ## 6. Histórico
 
-| Método | Rota | Descrição |
-|---|---|---|
-| GET | `/history/tasks` | Todas as alterações em tarefas do usuário: `?source=USER\|AGENT&from=&to=&page=` |
-| GET | `/assistant/runs` | Execuções do agente: `?status=&from=&to=&page=` → `{ id, startedAt, status, provider, model, llmCalls, firstUserMessage }` |
-| GET | `/assistant/runs/:id` | Trace completo: `{ run, steps: [{ stepIndex, agent, stepType, toolName, status, summary, durationMs, createdAt }] }` |
+| Método | Rota                  | Descrição                                                                                                                  |
+| ------ | --------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/history/tasks`      | Todas as alterações em tarefas do usuário: `?source=USER\|AGENT&from=&to=&page=`                                           |
+| GET    | `/assistant/runs`     | Execuções do agente: `?status=&from=&to=&page=` → `{ id, startedAt, status, provider, model, llmCalls, firstUserMessage }` |
+| GET    | `/assistant/runs/:id` | Trace completo: `{ run, steps: [{ stepIndex, agent, stepType, toolName, status, summary, durationMs, createdAt }] }`       |
 
 ## 7. Assistente
 
-| Método | Rota | Descrição |
-|---|---|---|
-| GET | `/assistant/providers` | Provedores configurados no servidor: `[{ id, model, available, supportsTools, isDefault, privacyNote, quotaToday: { used, limit } }]`. Nunca expõe chaves nem URLs |
-| GET / POST | `/assistant/conversations` | Listar (`?q=` busca por título) e criar |
-| PATCH / DELETE | `/assistant/conversations/:id` | Renomear e excluir |
-| GET | `/assistant/conversations/:id/messages` | Mensagens visíveis, paginadas: USER e ASSISTANT com texto (as linhas que só carregam chamadas de ferramenta ficam de fora), cada uma com `actions`, `runId` e, quando houver, `pendingAction` com o status atual, para reconstruir o cartão ao recarregar a página |
-| POST | `/assistant/conversations/:id/messages` | `{ content }` → resposta abaixo |
-| POST | `/assistant/pending-actions/:id/confirm` | Executa a ação → `{ result, runId }` |
-| POST | `/assistant/pending-actions/:id/reject` | 204 |
+| Método         | Rota                                     | Descrição                                                                                                                                                                                                                                                          |
+| -------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| GET            | `/assistant/providers`                   | Provedores configurados no servidor: `[{ id, model, available, supportsTools, isDefault, privacyNote, quotaToday: { used, limit } }]`. Nunca expõe chaves nem URLs                                                                                                 |
+| GET / POST     | `/assistant/conversations`               | Listar (`?q=` busca por título) e criar                                                                                                                                                                                                                            |
+| PATCH / DELETE | `/assistant/conversations/:id`           | Renomear e excluir                                                                                                                                                                                                                                                 |
+| GET            | `/assistant/conversations/:id/messages`  | Mensagens visíveis, paginadas: USER e ASSISTANT com texto (as linhas que só carregam chamadas de ferramenta ficam de fora), cada uma com `actions`, `runId` e, quando houver, `pendingAction` com o status atual, para reconstruir o cartão ao recarregar a página |
+| POST           | `/assistant/conversations/:id/messages`  | `{ content }` → resposta abaixo                                                                                                                                                                                                                                    |
+| POST           | `/assistant/pending-actions/:id/confirm` | Executa a ação → `{ result, runId }`                                                                                                                                                                                                                               |
+| POST           | `/assistant/pending-actions/:id/reject`  | 204                                                                                                                                                                                                                                                                |
 
 Resposta de `POST …/messages`:
+
 ```json
 {
-  "message": { "id": "…", "role": "ASSISTANT", "content": "Criei a tarefa **Estudar Node.js** para amanhã (18/12).", "createdAt": "…" },
+  "message": {
+    "id": "…",
+    "role": "ASSISTANT",
+    "content": "Criei a tarefa **Estudar Node.js** para amanhã (18/12).",
+    "createdAt": "…"
+  },
   "actions": [{ "type": "TASK_CREATED", "taskId": "…", "label": "Estudar Node.js · amanhã" }],
   "pendingAction": null,
   "runId": "…",
@@ -110,6 +133,7 @@ Resposta de `POST …/messages`:
 ```
 
 Com confirmação pendente:
+
 ```json
 "pendingAction": { "id": "…", "toolName": "deleteTask", "expiresAt": "…",
   "preview": { "summary": "Excluir 1 tarefa", "tasks": [{ "id": "…", "title": "Escrever documentação" }] } }

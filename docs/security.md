@@ -5,12 +5,12 @@
 
 ## 1. Ativos e fronteiras de confiança
 
-| Ativo | Onde fica | Quem pode ver |
-|---|---|---|
-| Senhas | Só o hash bcrypt em `User.passwordHash` | Ninguém (nem logs, nem respostas da API) |
-| Tarefas, conversas, trace, notificações | PostgreSQL | Só o dono (`userId` do token) |
-| Chaves `GEMINI_API_KEY`, `GROQ_API_KEY`, `JWT_SECRET` | `.env` do backend | Só o processo do backend |
-| Conteúdo enviado ao LLM | Provedor configurado | Ollama: não sai da máquina. Gemini gratuito: pode ser usado pelo Google para melhorar produtos. Groq: conforme os termos dele |
+| Ativo                                                 | Onde fica                               | Quem pode ver                                                                                                                 |
+| ----------------------------------------------------- | --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Senhas                                                | Só o hash bcrypt em `User.passwordHash` | Ninguém (nem logs, nem respostas da API)                                                                                      |
+| Tarefas, conversas, trace, notificações               | PostgreSQL                              | Só o dono (`userId` do token)                                                                                                 |
+| Chaves `GEMINI_API_KEY`, `GROQ_API_KEY`, `JWT_SECRET` | `.env` do backend                       | Só o processo do backend                                                                                                      |
+| Conteúdo enviado ao LLM                               | Provedor configurado                    | Ollama: não sai da máquina. Gemini gratuito: pode ser usado pelo Google para melhorar produtos. Groq: conforme os termos dele |
 
 Fronteiras: navegador ↔ API (não confiável → validado), API ↔ LLM (a saída do modelo é **não confiável**, igual a uma entrada do usuário), API ↔ Postgres (confiável, com queries parametrizadas).
 
@@ -20,6 +20,8 @@ Fronteiras: navegador ↔ API (não confiável → validado), API ↔ LLM (a sa�
 - Access JWT HS256 (15 min) em memória no frontend, enviado no header `Authorization`. Verificação com `algorithms: ['HS256']`, `iss` e `aud` fixos. Segredo com pelo menos 32 bytes, validado no boot.
 - Refresh token opaco em cookie `httpOnly; Secure; SameSite=Strict; Path=/api/v1/auth`, guardado como hash SHA-256, rotacionado a cada uso, com detecção de reuso por família (janela de 30 s para abas simultâneas, que gera um irmão na mesma família).
 - Logout e troca de senha revogam os refresh tokens. Trocar e-mail ou excluir a conta exige a senha atual.
+- **Risco aceito:** depois de trocar a senha, os access tokens já emitidos para outras sessões continuam válidos por até 15 minutos (o prazo do JWT). Os refresh tokens são revogados na hora, então essas sessões não se renovam. Fechar essa janela exigiria consultar o banco em toda requisição (`tokenVersion`), o que foi adiado para manter o access token sem estado.
+- Excluir a conta também apaga o cookie de refresh na resposta.
 - Mensagens de erro de login genéricas ("e-mail ou senha inválidos") para não revelar se o e-mail existe. O cadastro com e-mail existente retorna 409 (aceito: é necessário para a UX e o rate limit reduz a enumeração).
 
 ## 3. Autorização e isolamento entre usuários
@@ -31,38 +33,38 @@ Fronteiras: navegador ↔ API (não confiável → validado), API ↔ LLM (a sa�
 
 ## 4. API e aplicação web
 
-| Ameaça | Controle |
-|---|---|
-| SQL Injection | Prisma parametrizado; `$queryRaw` só com tagged templates; nenhum SQL vindo do LLM; lint proíbe `$queryRawUnsafe` |
-| XSS | React escapa por padrão; Markdown do chat com `react-markdown` sem `rehype-raw`; CSP pelo helmet (`default-src 'self'`, sem `unsafe-inline` em scripts); fontes locais |
-| CSRF | O access token vai em header, então as rotas de dados não são vulneráveis. O cookie de refresh usa `SameSite=Strict` e a rota confere o `Origin`. Frontend e API servidos no mesmo site (proxy `/api`) |
-| CORS | Só a origem exata do frontend, com `credentials: true` |
-| Força bruta e abuso | `express-rate-limit`: global 300 req/15 min por IP; login 5 falhas/15 min por IP+e-mail; cadastro 10/h por IP; assistente 10 mensagens/min por usuário |
-| Payloads grandes | `express.json({ limit: '100kb' })`; mensagem do chat até 2.000 caracteres; descrição até 5.000 |
-| Mass assignment | Schemas Zod estritos (`.strict()`) por rota; o controller nunca repassa `req.body` direto ao Prisma |
-| Erros | Handler global no formato RFC 9457 com `requestId`; stack trace só em desenvolvimento |
-| Cabeçalhos | helmet (HSTS em produção, `X-Content-Type-Options`, `Referrer-Policy`, `frame-ancestors 'none'`) |
-| Proxy reverso | `app.set('trust proxy', 1)` atrás de proxy, senão o rate limit por IP vê sempre o mesmo IP |
-| Imagens no chat | `react-markdown` com `disallowedElements: ['img']` e CSP `img-src 'self' data:`, para o modelo não vazar dados em URLs de imagem |
-| Dependências | `npm audit --audit-level=high` no CI e Dependabot |
+| Ameaça              | Controle                                                                                                                                                                                                                           |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| SQL Injection       | Prisma parametrizado; `$queryRaw` só com tagged templates; nenhum SQL vindo do LLM; lint proíbe `$queryRawUnsafe`                                                                                                                  |
+| XSS                 | React escapa por padrão; Markdown do chat com `react-markdown` sem `rehype-raw`; CSP pelo helmet (`default-src 'self'`, sem `unsafe-inline` em scripts); fontes locais                                                             |
+| CSRF                | O access token vai em header, então as rotas de dados não são vulneráveis. O cookie de refresh usa `SameSite=Strict` e a rota confere o `Origin`. Frontend e API servidos no mesmo site (proxy `/api`)                             |
+| CORS                | Só a origem exata do frontend, com `credentials: true`                                                                                                                                                                             |
+| Força bruta e abuso | `express-rate-limit`: global 300 req/15 min por IP; login 5 falhas/15 min por IP+e-mail e 30 falhas/15 min por IP (impede trocar de e-mail para contornar o limite); cadastro 10/h por IP; assistente 10 mensagens/min por usuário |
+| Payloads grandes    | `express.json({ limit: '100kb' })`; mensagem do chat até 2.000 caracteres; descrição até 5.000                                                                                                                                     |
+| Mass assignment     | Schemas Zod estritos (`.strict()`) por rota; o controller nunca repassa `req.body` direto ao Prisma                                                                                                                                |
+| Erros               | Handler global no formato RFC 9457 com `requestId`; stack trace só em desenvolvimento                                                                                                                                              |
+| Cabeçalhos          | helmet (HSTS em produção, `X-Content-Type-Options`, `Referrer-Policy`, `frame-ancestors 'none'`)                                                                                                                                   |
+| Proxy reverso       | `app.set('trust proxy', 1)` atrás de proxy, senão o rate limit por IP vê sempre o mesmo IP                                                                                                                                         |
+| Imagens no chat     | `react-markdown` com `disallowedElements: ['img']` e CSP `img-src 'self' data:`, para o modelo não vazar dados em URLs de imagem                                                                                                   |
+| Dependências        | `npm audit --audit-level=high` no CI e Dependabot                                                                                                                                                                                  |
 
 ## 5. Segurança do agente de IA (OWASP LLM Top 10)
 
-| Risco | Controle |
-|---|---|
+| Risco                                                                                                         | Controle                                                                                                                                                                                                                                                                                                                                                                                                             |
+| ------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **LLM01 Prompt injection** direta ("ignore suas regras") e indireta (texto malicioso no título de uma tarefa) | O modelo não tem poder próprio: só chama 12 ferramentas da allowlist, cada uma com escopo de `userId` imposto no servidor. Dados do usuário chegam ao modelo só como resultado de ferramenta, delimitados por `<dados_do_usuario>`. Exclusões e lotes exigem clique humano (ADR-007). No pior caso, uma injeção faz 1 gravação (criar ou alterar uma tarefa) do próprio usuário, e isso fica registrado no histórico |
-| **LLM02 Vazamento de dados** | O contexto só tem dados do próprio usuário. Sem segredos no prompt. Aviso de privacidade para o plano gratuito do Gemini |
-| **LLM05 Saída sem tratamento** | Argumentos de ferramenta sempre passam por normalização + Zod, inclusive quando o provedor promete schema. A resposta é Markdown sem HTML. Links só `http(s)` |
-| **LLM06 Agência excessiva** | Allowlist fixa, risco por ferramenta (READ/WRITE/DESTRUCTIVE/BULK), máximo de 1 gravação por turno sem confirmação, com as demais agrupadas em uma única PendingAction, 20 itens por lote, 5 iterações |
-| **LLM07 Vazamento do system prompt** | O prompt não tem segredos; vazá-lo não dá poder nenhum |
-| **LLM10 Consumo sem limites** | Cotas por usuário e por provedor, timeouts, circuit breaker, tamanho máximo de mensagem |
-| Confusão entre memória e permissão | Resumos e conversas antigas nunca alteram o `ToolContext`; cada ferramenta reverifica dono e estado no banco |
-| Confirmação forjada | Não existe ferramenta de confirmação. Só `POST /assistant/pending-actions/:id/confirm`, autenticado, do dono, dentro da validade, com checagem de `updatedAt` |
-| SSRF via provedor | `OLLAMA_BASE_URL` vem só do `.env`. O usuário escolhe o provedor por **ID** (`ollama`, `gemini`, `groq`), nunca por URL |
-| Ollama exposto na rede | O Ollama não tem autenticação. O README orienta a mantê-lo em `127.0.0.1` (não usar `OLLAMA_HOST=0.0.0.0`); no Docker em Linux, o backend acessa o host por `extra_hosts: host.docker.internal:host-gateway` |
-| Quebra de delimitador | O texto `<dados_do_usuario>` é removido do conteúdo do usuário antes de ir ao modelo |
-| Raciocínio do modelo | Desligado ou oculto por provedor; nunca persistido nem exibido (`ai-agents.md` §5) |
-| Trace falsificado | O trace é escrito pelo backend a partir de fatos, com templates; o texto do modelo nunca vira passo do trace |
+| **LLM02 Vazamento de dados**                                                                                  | O contexto só tem dados do próprio usuário. Sem segredos no prompt. Aviso de privacidade para o plano gratuito do Gemini                                                                                                                                                                                                                                                                                             |
+| **LLM05 Saída sem tratamento**                                                                                | Argumentos de ferramenta sempre passam por normalização + Zod, inclusive quando o provedor promete schema. A resposta é Markdown sem HTML. Links só `http(s)`                                                                                                                                                                                                                                                        |
+| **LLM06 Agência excessiva**                                                                                   | Allowlist fixa, risco por ferramenta (READ/WRITE/DESTRUCTIVE/BULK), máximo de 1 gravação por turno sem confirmação, com as demais agrupadas em uma única PendingAction, 20 itens por lote, 5 iterações                                                                                                                                                                                                               |
+| **LLM07 Vazamento do system prompt**                                                                          | O prompt não tem segredos; vazá-lo não dá poder nenhum                                                                                                                                                                                                                                                                                                                                                               |
+| **LLM10 Consumo sem limites**                                                                                 | Cotas por usuário e por provedor, timeouts, circuit breaker, tamanho máximo de mensagem                                                                                                                                                                                                                                                                                                                              |
+| Confusão entre memória e permissão                                                                            | Resumos e conversas antigas nunca alteram o `ToolContext`; cada ferramenta reverifica dono e estado no banco                                                                                                                                                                                                                                                                                                         |
+| Confirmação forjada                                                                                           | Não existe ferramenta de confirmação. Só `POST /assistant/pending-actions/:id/confirm`, autenticado, do dono, dentro da validade, com checagem de `updatedAt`                                                                                                                                                                                                                                                        |
+| SSRF via provedor                                                                                             | `OLLAMA_BASE_URL` vem só do `.env`. O usuário escolhe o provedor por **ID** (`ollama`, `gemini`, `groq`), nunca por URL                                                                                                                                                                                                                                                                                              |
+| Ollama exposto na rede                                                                                        | O Ollama não tem autenticação. O README orienta a mantê-lo em `127.0.0.1` (não usar `OLLAMA_HOST=0.0.0.0`); no Docker em Linux, o backend acessa o host por `extra_hosts: host.docker.internal:host-gateway`                                                                                                                                                                                                         |
+| Quebra de delimitador                                                                                         | O texto `<dados_do_usuario>` é removido do conteúdo do usuário antes de ir ao modelo                                                                                                                                                                                                                                                                                                                                 |
+| Raciocínio do modelo                                                                                          | Desligado ou oculto por provedor; nunca persistido nem exibido (`ai-agents.md` §5)                                                                                                                                                                                                                                                                                                                                   |
+| Trace falsificado                                                                                             | O trace é escrito pelo backend a partir de fatos, com templates; o texto do modelo nunca vira passo do trace                                                                                                                                                                                                                                                                                                         |
 
 ## 6. Segredos e logs
 

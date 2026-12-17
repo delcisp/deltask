@@ -14,12 +14,12 @@
 
 ## 2. Por que um loop próprio e não um framework (ADR-004, revisado)
 
-| Opção | Avaliação para o Deltask |
-|---|---|
-| **Loop próprio + interface `LlmProvider`** ✅ | Cerca de 300 linhas na camada de aplicação, 100% testáveis com `FakeLlmProvider`. Guardas, cotas e trace sob nosso controle. Três adaptadores pequenos (Ollama, Gemini, Groq) |
-| Vercel AI SDK | É o concorrente mais forte agora, porque é multi-provedor (`@ai-sdk/google`, `@ai-sdk/groq`). Mas o Ollama depende de provider da comunidade, o padrão multiagente seria escrito à mão do mesmo jeito e os tipos do SDK vazariam para a aplicação. Fica registrado como alternativa se os adaptadores próprios ficarem custosos |
-| LangGraph.js | Grafo com estado e checkpoints é sofisticado demais para um orquestrador e três especialistas; traz a árvore do LangChain |
-| Google ADK (TS) | Muito bom com Gemini, mas o suporte a Ollama e Groq é indireto. Iria contra a independência de provedor |
+| Opção                                         | Avaliação para o Deltask                                                                                                                                                                                                                                                                                                        |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Loop próprio + interface `LlmProvider`** ✅ | Cerca de 300 linhas na camada de aplicação, 100% testáveis com `FakeLlmProvider`. Guardas, cotas e trace sob nosso controle. Três adaptadores pequenos (Ollama, Gemini, Groq)                                                                                                                                                   |
+| Vercel AI SDK                                 | É o concorrente mais forte agora, porque é multi-provedor (`@ai-sdk/google`, `@ai-sdk/groq`). Mas o Ollama depende de provider da comunidade, o padrão multiagente seria escrito à mão do mesmo jeito e os tipos do SDK vazariam para a aplicação. Fica registrado como alternativa se os adaptadores próprios ficarem custosos |
+| LangGraph.js                                  | Grafo com estado e checkpoints é sofisticado demais para um orquestrador e três especialistas; traz a árvore do LangChain                                                                                                                                                                                                       |
+| Google ADK (TS)                               | Muito bom com Gemini, mas o suporte a Ollama e Groq é indireto. Iria contra a independência de provedor                                                                                                                                                                                                                         |
 
 ## 3. Componentes e fluxo
 
@@ -54,16 +54,17 @@ AssistantService.handleUserMessage(ctx, text)
 ```
 
 **Estratégia de ferramentas** (`AI_TOOL_STRATEGY`, padrão definido por provedor e confirmado pela avaliação da Fase 4):
+
 - `all`: uma chamada com as 12 ferramentas. Padrão para Gemini (economiza cota).
 - `routed`: o `IntentRouter` faz uma chamada curta e o orquestrador envia só as ferramentas do especialista (4 a 6). Padrão para Ollama e Groq: modelos pequenos acertam muito mais com menos opções, e a chamada extra é barata (local) ou pequena.
 
 ### Especialistas (módulos coordenados pelo orquestrador)
 
-| Especialista | Ferramentas | Chamada extra ao LLM? |
-|---|---|---|
-| **Task Agent** | createTask, listTasks, getTaskById, updateTask, deleteTask, completeTask | Não. Operações determinísticas |
-| **Priority Agent** | getOverdueTasks, getTasksByPriority, getTasksByDate, getTaskSummary, reorganizeTasks, listTasks | Só em `reorganizeTasks`, para redigir as justificativas. A **pontuação é determinística** (`PriorityScorer`: atraso, proximidade do prazo, prioridade, status), e cada sugestão já sai com um motivo em template ("vence amanhã e é HIGH"). Se a cota estiver baixa, usamos só o template |
-| **Planning Agent** | createTaskPlan, getTasksByDate, listTasks | Sim. Decompõe o objetivo em 2 a 15 tarefas com saída estruturada (JSON Schema), validada com Zod. Com JSON inválido, faz 1 retentativa enviando o erro. Distribui as datas de forma **determinística** (`PlanScheduler`: disponibilidade informada, prazo final, dias úteis, tarefas já existentes no período) e aponta conflitos |
+| Especialista       | Ferramentas                                                                                     | Chamada extra ao LLM?                                                                                                                                                                                                                                                                                                             |
+| ------------------ | ----------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Task Agent**     | createTask, listTasks, getTaskById, updateTask, deleteTask, completeTask                        | Não. Operações determinísticas                                                                                                                                                                                                                                                                                                    |
+| **Priority Agent** | getOverdueTasks, getTasksByPriority, getTasksByDate, getTaskSummary, reorganizeTasks, listTasks | Só em `reorganizeTasks`, para redigir as justificativas. A **pontuação é determinística** (`PriorityScorer`: atraso, proximidade do prazo, prioridade, status), e cada sugestão já sai com um motivo em template ("vence amanhã e é HIGH"). Se a cota estiver baixa, usamos só o template                                         |
+| **Planning Agent** | createTaskPlan, getTasksByDate, listTasks                                                       | Sim. Decompõe o objetivo em 2 a 15 tarefas com saída estruturada (JSON Schema), validada com Zod. Com JSON inválido, faz 1 retentativa enviando o erro. Distribui as datas de forma **determinística** (`PlanScheduler`: disponibilidade informada, prazo final, dias úteis, tarefas já existentes no período) e aponta conflitos |
 
 **Mapa intenção → especialista** (modo `routed`): criar, editar, concluir, excluir ou consultar uma tarefa → Task; atrasos, urgência, prioridades, resumo, produtividade e reorganização → Priority; dividir projeto e planejar período → Planning; conversa sem ação → nenhum. Se o modelo pedir uma ferramenta de outro especialista (`UNKNOWN_TOOL` no subconjunto), o orquestrador adiciona as ferramentas desse especialista e tenta de novo uma vez. Pedidos com duas intenções recebem os dois conjuntos.
 
@@ -75,20 +76,24 @@ Contrato comum:
 
 ```ts
 interface ToolDefinition<A extends z.ZodTypeAny, R> {
-  name: ToolName;                 // enum fixo
+  name: ToolName; // enum fixo
   specialist: 'task' | 'planning' | 'priority';
-  description: string;            // curta, com 1 exemplo
-  argsSchema: A;                  // Zod 4 → JSON Schema (z.toJSONSchema)
+  description: string; // curta, com 1 exemplo
+  argsSchema: A; // Zod 4 → JSON Schema (z.toJSONSchema)
   risk: 'READ' | 'WRITE' | 'DESTRUCTIVE' | 'BULK';
   handler(args: z.infer<A>, ctx: ToolContext): Promise<ToolResult<R>>;
 }
 type ToolResult<R> =
   | { ok: true; status: 'DONE'; data: R; summary: string }
   | { ok: true; status: 'NEEDS_CONFIRMATION'; pendingActionId: string; preview: unknown }
-  | { ok: false; error: { code: ToolErrorCode; message: string; hint?: string; retryable: boolean } };
+  | {
+      ok: false;
+      error: { code: ToolErrorCode; message: string; hint?: string; retryable: boolean };
+    };
 ```
 
 **Schemas pensados para todos os provedores** (mudança em relação ao plano anterior):
+
 - **Planos e curtos:** sem objetos aninhados nem unions. Para limpar um campo, `updateTask` usa flags (`clearDueDate: true`, `clearDescription: true`) em vez de `{ op, value }`. Modelos pequenos erram muito menos assim, e o formato funciona igual no Gemini, no Ollama e no Groq.
 - **Opcionais de verdade:** campo ausente = "não mudar". O adaptador remove `null` e strings vazias antes do Zod, porque alguns modelos mandam `null` mesmo sem o schema pedir.
 - **Enums em maiúsculas** (`HIGH`, `IN_PROGRESS`) com descrição em português para o modelo.
@@ -96,20 +101,20 @@ type ToolResult<R> =
 
 **Listas:** toda leitura tem `limit` (padrão 10, máximo 50), retorna `total` e envia ao LLM só `id, title, status, priority, dueDate`.
 
-| Ferramenta | Argumentos | Risco | Regra e autorização | Retorno |
-|---|---|---|---|---|
-| `createTask` | title (1-200), description?, priority?, dueDate? (`YYYY-MM-DD` ou ISO com offset) | WRITE | Título obrigatório; data validada pelo `DateResolver` no fuso do usuário; chave de idempotência por turno (RN-16) | `{ task }` |
-| `listTasks` | status?, priority?, query?, dueFrom?, dueTo?, sort?, limit? | READ | Escopo `userId` | `{ items[], total }` |
-| `getTaskById` | taskId (uuid) | READ | 404 se não for do usuário | `{ task }` |
-| `updateTask` | taskId, title?, priority?, status?, description?, dueDate?, clearDescription?, clearDueDate? | WRITE | Ao menos uma mudança; transições de status (RF-TASK); histórico com source=AGENT | `{ before, after }` |
-| `deleteTask` | taskId | **DESTRUCTIVE** | Sempre gera PendingAction | `needsConfirmation` |
-| `completeTask` | taskId | WRITE | Idempotente; preenche `completedAt` | `{ task }` |
-| `getOverdueTasks` | limit? | READ | | `{ items[], count }` |
-| `getTaskSummary` | range (`today`, `week`, `month`, `all`) | READ | Usa o módulo `analytics` | contadores e produtividade |
-| `getTasksByPriority` | priority, includeCompleted?, limit? | READ | | `{ items[] }` |
-| `getTasksByDate` | from, to? (sem `to` = um dia), limit? | READ | Intervalo de até 62 dias | `{ byDay }` |
-| `reorganizeTasks` | scope (`overdue`, `week`, `ids`), taskIds? (≤ 20) | **BULK** | Calcula a proposta (score + motivo) e gera PendingAction com o diff | proposta + `needsConfirmation` |
-| `createTaskPlan` | goal (≤ 500), deadline?, hoursPerDay?, workDays? | **BULK** | Planning Agent gera o plano; criação só após confirmação, em uma transação | plano + `needsConfirmation` |
+| Ferramenta           | Argumentos                                                                                   | Risco           | Regra e autorização                                                                                               | Retorno                        |
+| -------------------- | -------------------------------------------------------------------------------------------- | --------------- | ----------------------------------------------------------------------------------------------------------------- | ------------------------------ |
+| `createTask`         | title (1-200), description?, priority?, dueDate? (`YYYY-MM-DD` ou ISO com offset)            | WRITE           | Título obrigatório; data validada pelo `DateResolver` no fuso do usuário; chave de idempotência por turno (RN-16) | `{ task }`                     |
+| `listTasks`          | status?, priority?, query?, dueFrom?, dueTo?, sort?, limit?                                  | READ            | Escopo `userId`                                                                                                   | `{ items[], total }`           |
+| `getTaskById`        | taskId (uuid)                                                                                | READ            | 404 se não for do usuário                                                                                         | `{ task }`                     |
+| `updateTask`         | taskId, title?, priority?, status?, description?, dueDate?, clearDescription?, clearDueDate? | WRITE           | Ao menos uma mudança; transições de status (RF-TASK); histórico com source=AGENT                                  | `{ before, after }`            |
+| `deleteTask`         | taskId                                                                                       | **DESTRUCTIVE** | Sempre gera PendingAction                                                                                         | `needsConfirmation`            |
+| `completeTask`       | taskId                                                                                       | WRITE           | Idempotente; preenche `completedAt`                                                                               | `{ task }`                     |
+| `getOverdueTasks`    | limit?                                                                                       | READ            |                                                                                                                   | `{ items[], count }`           |
+| `getTaskSummary`     | range (`today`, `week`, `month`, `all`)                                                      | READ            | Usa o módulo `analytics`                                                                                          | contadores e produtividade     |
+| `getTasksByPriority` | priority, includeCompleted?, limit?                                                          | READ            |                                                                                                                   | `{ items[] }`                  |
+| `getTasksByDate`     | from, to? (sem `to` = um dia), limit?                                                        | READ            | Intervalo de até 62 dias                                                                                          | `{ byDay }`                    |
+| `reorganizeTasks`    | scope (`overdue`, `week`, `ids`), taskIds? (≤ 20)                                            | **BULK**        | Calcula a proposta (score + motivo) e gera PendingAction com o diff                                               | proposta + `needsConfirmation` |
+| `createTaskPlan`     | goal (≤ 500), deadline?, hoursPerDay?, workDays?                                             | **BULK**        | Planning Agent gera o plano; criação só após confirmação, em uma transação                                        | plano + `needsConfirmation`    |
 
 **Resolução de nomes** ("a tarefa de documentação"): o modelo usa `listTasks(query)` primeiro. Com 0 ou mais de 1 resultado, pergunta. Ferramentas que alteram dados recebem **somente `taskId`**.
 
@@ -147,21 +152,22 @@ Usuário: "Apague a tarefa de documentação"
 
 O trace mostra **o que o sistema fez**, não o raciocínio do modelo. Cada passo é gravado pelo backend no momento em que acontece, a partir de fatos (ferramenta chamada, resultado, validação), com textos gerados por template. Nada vem de o modelo "contar o que pensou".
 
-| Passo (`stepType`) | Agente | Exemplo de resumo |
-|---|---|---|
-| `INTENT` | Orchestrator | "Pedido identificado como planejamento" (do `IntentRouter` ou do especialista dono da primeira ferramenta) |
-| `DELEGATION` | Orchestrator | "Delegado ao Planning Agent" |
-| `TOOL_CALL` | especialista dono da ferramenta | "getTasksByDate · 2026-12-21 a 2026-12-27 · 6 tarefas" |
-| `VALIDATION_ERROR` | especialista | "Data inválida em createTask; modelo corrigiu na 2ª tentativa" |
-| `CONFIRMATION_REQUESTED` | Orchestrator | "Aguardando sua aprovação: reorganizar 4 tarefas" |
-| `CONFIRMED` / `REJECTED` / `EXPIRED` | Usuário | "Você aprovou às 14:32" |
-| `EXECUTION` | especialista | "4 tarefas atualizadas" |
-| `PROVIDER_FALLBACK` / `QUOTA_EXCEEDED` | Orchestrator | "Cota do Gemini esgotada; respondido pelo Ollama" |
-| `RESPONSE` | Orchestrator | "Resposta enviada · 2 chamadas ao modelo · gemini-3.1-flash-lite" |
+| Passo (`stepType`)                     | Agente                          | Exemplo de resumo                                                                                          |
+| -------------------------------------- | ------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `INTENT`                               | Orchestrator                    | "Pedido identificado como planejamento" (do `IntentRouter` ou do especialista dono da primeira ferramenta) |
+| `DELEGATION`                           | Orchestrator                    | "Delegado ao Planning Agent"                                                                               |
+| `TOOL_CALL`                            | especialista dono da ferramenta | "getTasksByDate · 2026-12-21 a 2026-12-27 · 6 tarefas"                                                     |
+| `VALIDATION_ERROR`                     | especialista                    | "Data inválida em createTask; modelo corrigiu na 2ª tentativa"                                             |
+| `CONFIRMATION_REQUESTED`               | Orchestrator                    | "Aguardando sua aprovação: reorganizar 4 tarefas"                                                          |
+| `CONFIRMED` / `REJECTED` / `EXPIRED`   | Usuário                         | "Você aprovou às 14:32"                                                                                    |
+| `EXECUTION`                            | especialista                    | "4 tarefas atualizadas"                                                                                    |
+| `PROVIDER_FALLBACK` / `QUOTA_EXCEEDED` | Orchestrator                    | "Cota do Gemini esgotada; respondido pelo Ollama"                                                          |
+| `RESPONSE`                             | Orchestrator                    | "Resposta enviada · 2 chamadas ao modelo · gemini-3.1-flash-lite"                                          |
 
 Cada passo exibe agente, etapa, ferramenta, status, resultado resumido e data/hora. Na UI, o trace aparece recolhido sob cada resposta do assistente ("Ver como o Deltask trabalhou") e na página **Histórico → Agente**.
 
 Exemplo, "Organize minhas tarefas desta semana":
+
 1. Orchestrator identifica planejamento/priorização → delega ao Priority Agent.
 2. Priority Agent: `getTasksByDate` (semana atual) → 7 tarefas.
 3. Priority Agent: `reorganizeTasks(scope=week)` → proposta com motivos → PendingAction.
@@ -170,28 +176,29 @@ Exemplo, "Organize minhas tarefas desta semana":
 
 ## 8. Guardas e limites
 
-| Guarda | Valor padrão (env) |
-|---|---|
-| Iterações de ferramentas por mensagem | 5 |
-| Chamadas de ferramenta por mensagem | 8 |
-| Retentativas por erro de validação | 1 por ferramenta |
-| Chamada duplicada no turno | Bloqueada; devolve o resultado anterior (cache de leitura invalidado após WRITE) |
-| Gravações sem confirmação por turno | 1 (inclui `createTask`) |
-| Itens por operação em lote | 20 |
-| Tamanho da mensagem do usuário | 2.000 caracteres |
-| Mensagens por usuário | 10/min e `AI_USER_MESSAGES_PER_DAY` (padrão 100) |
-| Cota do provedor | `QuotaGuard` com contadores de RPM, RPD e TPM em memória, reidratados de `LlmUsage` no boot. Ao chegar no limite: fallback se configurado; senão, HTTP 429 com mensagem amigável e o horário de reset |
-| Timeout por chamada | 30 s (Gemini, Groq) e 120 s (Ollama, configurável) |
-| Prazo total por execução | 180 s; se o cliente cancelar a requisição, o `AbortSignal` interrompe a chamada ao provedor |
-| Retentativas do provedor | 2, com backoff exponencial em 5xx; em 429, respeita `retry-after` uma vez e depois aplica o fallback |
-| Circuit breaker | Abre após 5 falhas em 60 s; o chat mostra "assistente indisponível" e o resto do app segue |
-| Saída máxima | 600 tokens (orquestrador), 1.500 (Planning) |
+| Guarda                                | Valor padrão (env)                                                                                                                                                                                    |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Iterações de ferramentas por mensagem | 5                                                                                                                                                                                                     |
+| Chamadas de ferramenta por mensagem   | 8                                                                                                                                                                                                     |
+| Retentativas por erro de validação    | 1 por ferramenta                                                                                                                                                                                      |
+| Chamada duplicada no turno            | Bloqueada; devolve o resultado anterior (cache de leitura invalidado após WRITE)                                                                                                                      |
+| Gravações sem confirmação por turno   | 1 (inclui `createTask`)                                                                                                                                                                               |
+| Itens por operação em lote            | 20                                                                                                                                                                                                    |
+| Tamanho da mensagem do usuário        | 2.000 caracteres                                                                                                                                                                                      |
+| Mensagens por usuário                 | 10/min e `AI_USER_MESSAGES_PER_DAY` (padrão 100)                                                                                                                                                      |
+| Cota do provedor                      | `QuotaGuard` com contadores de RPM, RPD e TPM em memória, reidratados de `LlmUsage` no boot. Ao chegar no limite: fallback se configurado; senão, HTTP 429 com mensagem amigável e o horário de reset |
+| Timeout por chamada                   | 30 s (Gemini, Groq) e 120 s (Ollama, configurável)                                                                                                                                                    |
+| Prazo total por execução              | 180 s; se o cliente cancelar a requisição, o `AbortSignal` interrompe a chamada ao provedor                                                                                                           |
+| Retentativas do provedor              | 2, com backoff exponencial em 5xx; em 429, respeita `retry-after` uma vez e depois aplica o fallback                                                                                                  |
+| Circuit breaker                       | Abre após 5 falhas em 60 s; o chat mostra "assistente indisponível" e o resto do app segue                                                                                                            |
+| Saída máxima                          | 600 tokens (orquestrador), 1.500 (Planning)                                                                                                                                                           |
 
 **Medição de uso** (substitui o controle de gasto em dólar do plano anterior): `LlmUsage` guarda provedor, modelo, tokens, latência e status por chamada. A tela de Configurações mostra "hoje: 37 de 450 requisições do Gemini".
 
 ## 9. Segurança do agente
 
 Resumo; a matriz completa está em [`security.md`](security.md) §5.
+
 - Dados de tarefas vão ao modelo **só como resultado de ferramenta**, em JSON, delimitados e marcados como dado não confiável. O system prompt diz que esse conteúdo nunca é instrução. O delimitador `<dados_do_usuario>` é removido de qualquer texto do usuário antes do envio, para não ser fechado por um título malicioso.
 - O Markdown das respostas não renderiza imagens nem HTML (bloqueia exfiltração por URL de imagem).
 - O `userId` é imposto no servidor. Mesmo um modelo enganado não alcança dados de outra pessoa.
