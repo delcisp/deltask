@@ -10,6 +10,13 @@ import { JoseAccessTokenService } from './infrastructure/security/TokenService.j
 import { createLogger } from './shared/logger.js';
 import { systemClock, type Clock } from './shared/clock.js';
 import { AuthService, PrismaRefreshTokenRepository, SessionService } from './modules/auth/index.js';
+import { AnalyticsService, PrismaAnalyticsRepository } from './modules/analytics/index.js';
+import { HistoryService, PrismaHistoryRepository } from './modules/history/index.js';
+import {
+  NotificationScheduler,
+  NotificationService,
+  PrismaNotificationRepository,
+} from './modules/notifications/index.js';
 import { PrismaTaskRepository, TaskService } from './modules/tasks/index.js';
 import { DEFAULT_TIMEZONE, PrismaUserRepository, UserService } from './modules/users/index.js';
 
@@ -43,10 +50,21 @@ export function buildContainer(env: Env, overrides: ContainerOverrides = {}) {
   );
   const authService = new AuthService(userRepository, hasher, sessionService);
   const userService = new UserService(userRepository, hasher, sessionService);
-  const taskService = new TaskService(new PrismaTaskRepository(db), clock, async (userId) => {
+  const timeZoneOf = async (userId: string) => {
     const user = await userRepository.findById(userId);
     return user?.timezone ?? DEFAULT_TIMEZONE;
-  });
+  };
+  const taskService = new TaskService(new PrismaTaskRepository(db), clock, timeZoneOf);
+  const historyService = new HistoryService(new PrismaHistoryRepository(db), timeZoneOf);
+  const analyticsService = new AnalyticsService(
+    new PrismaAnalyticsRepository(db),
+    clock,
+    timeZoneOf,
+    (userId) => historyService.recent(userId),
+  );
+  const notificationRepository = new PrismaNotificationRepository(db);
+  const notificationService = new NotificationService(notificationRepository, clock);
+  const notificationScheduler = new NotificationScheduler(notificationRepository, clock, logger);
 
   const appDeps: AppDeps = {
     logger,
@@ -60,7 +78,10 @@ export function buildContainer(env: Env, overrides: ContainerOverrides = {}) {
     sessionService,
     userService,
     taskService,
+    analyticsService,
+    notificationService,
+    historyService,
   };
 
-  return { db, logger, appDeps };
+  return { db, logger, appDeps, notificationScheduler };
 }

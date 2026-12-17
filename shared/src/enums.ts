@@ -23,3 +23,6 @@ export type TaskAction = (typeof TaskAction)[number];
 
 export const ChangeSource = ['USER', 'AGENT'] as const;
 export type ChangeSource = (typeof ChangeSource)[number];
+
+export const NotificationType = ['DUE_SOON', 'OVERDUE', 'COMPLETED', 'AGENT_ACTION'] as const;
+export type NotificationType = (typeof NotificationType)[number];

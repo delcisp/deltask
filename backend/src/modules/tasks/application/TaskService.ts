@@ -32,6 +32,7 @@ import {
 import type {
   DueRange,
   TaskChange,
+  TaskEventNotification,
   TaskListFilter,
   TaskRepository,
   TaskUpdateData,
@@ -66,7 +67,11 @@ export class TaskService {
         ...parseDueDate(input.dueDate ?? null),
         completedAt: input.status === 'COMPLETED' ? now : null,
       },
-      { source: options.source ?? 'USER', idempotencyKey: options.idempotencyKey },
+      {
+        source: options.source ?? 'USER',
+        idempotencyKey: options.idempotencyKey,
+        completedNotification: input.status === 'COMPLETED',
+      },
     );
     return { task: await this.present(userId, task), created };
   }
@@ -131,7 +136,11 @@ export class TaskService {
       const changes = diff(snapshot(task), snapshot(after));
       if (!changes) return null;
       const action = data.status ? statusAction(task.status, data.status) : 'UPDATED';
-      return { data, history: { action, source, ...changes } };
+      return {
+        data,
+        history: { action, source, ...changes },
+        notification: completedNotification(task, data),
+      };
     });
   }
 
@@ -242,6 +251,20 @@ function planStatusChange(
       previousData: { status: task.status },
       newData: { status: to },
     },
+    notification: completedNotification(task, data),
+  };
+}
+
+/** RF-NOTIF-01: concluir gera um aviso, uma única vez por conclusão (`dedupeKey`). */
+function completedNotification(
+  task: TaskRecord,
+  data: TaskUpdateData,
+): TaskEventNotification | undefined {
+  if (data.status !== 'COMPLETED' || !data.completedAt) return undefined;
+  return {
+    type: 'COMPLETED',
+    title: `Tarefa concluída: ${task.title}`.slice(0, 200),
+    dedupeKey: `COMPLETED:${task.id}:${data.completedAt.toISOString()}`,
   };
 }
 

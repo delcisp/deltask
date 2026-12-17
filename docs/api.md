@@ -84,16 +84,16 @@ Formato de `Task`:
 | ------ | ------------------------- | ---------------------------------------------------------------------------------------------------------- |
 | GET    | `/dashboard/summary`      | `{ total, pending, inProgress, completed, cancelled, overdue, byPriority: { LOW, MEDIUM, HIGH, URGENT } }` |
 | GET    | `/dashboard/productivity` | `?range=7d\|30d` → `{ completedPerDay: [{ date, count }], onTimeRate, streakDays }`                        |
-| GET    | `/dashboard/activity`     | Últimos 10 eventos (tarefas e agente)                                                                      |
-| GET    | `/dashboard/upcoming`     | Próximos prazos (7 dias)                                                                                   |
+| GET    | `/dashboard/activity`     | `{ items }` com os últimos 10 eventos do histórico (tarefas e agente), com `taskTitle`                     |
+| GET    | `/dashboard/upcoming`     | `{ items: Task[] }`: abertas que vencem de hoje até daqui a 7 dias, sem as atrasadas (máx. 20)             |
 
 ## 5. Notificações
 
-| Método | Rota                      | Descrição                                    |
-| ------ | ------------------------- | -------------------------------------------- |
-| GET    | `/notifications`          | `?unread=true&page=` → itens + `unreadCount` |
-| POST   | `/notifications/:id/read` | 204                                          |
-| POST   | `/notifications/read-all` | 204                                          |
+| Método | Rota                      | Descrição                                                                                  |
+| ------ | ------------------------- | ------------------------------------------------------------------------------------------ |
+| GET    | `/notifications`          | `?unread=true&page=&pageSize=` (máx. 50) → `{ items, page, pageSize, total, unreadCount }` |
+| POST   | `/notifications/:id/read` | 204, idempotente; 404 se for de outro usuário                                              |
+| POST   | `/notifications/read-all` | 204                                                                                        |
 
 ## 6. Histórico
 
@@ -138,3 +138,12 @@ Com confirmação pendente:
 "pendingAction": { "id": "…", "toolName": "deleteTask", "expiresAt": "…",
   "preview": { "summary": "Excluir 1 tarefa", "tasks": [{ "id": "…", "title": "Escrever documentação" }] } }
 ```
+
+### Geração de notificações (ADR-010)
+
+- **Concluída:** gerada na mesma transação da conclusão, com `dedupeKey = COMPLETED:<taskId>:<completedAt>`.
+- **Vence em breve** e **Atrasada:** um job no próprio backend roda a cada `NOTIFICATION_JOB_INTERVAL_MINUTES` (padrão 5), protegido por `pg_try_advisory_xact_lock`, e insere com `ON CONFLICT DO NOTHING`.
+  - "Vence em breve" vale para tarefas abertas cujo prazo cai dentro de `dueSoonHours` (padrão 24 h).
+  - "Atrasada" só sai para prazos vencidos nos últimos 7 dias, para não inundar quem volta depois de muito tempo.
+  - O prazo de uma tarefa de dia inteiro é a meia-noite seguinte no fuso do usuário.
+- **Ação do agente:** entra na Fase 4.
