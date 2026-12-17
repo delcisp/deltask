@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/Select';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/Tabs';
+import { AgentRunsTab, ConversationsTab } from '@/features/assistant/HistoryTabs';
 import { toQueryString } from '@/features/tasks/api';
 import { Pagination } from '@/features/tasks/Pagination';
 import { HistoryItem } from '@/features/tasks/TaskHistoryTimeline';
@@ -25,7 +26,10 @@ const ALL = 'ALL';
 export function HistoryPage() {
   return (
     <div className="grid gap-6">
-      <PageHeader title="Histórico" description="Tudo o que mudou nas suas tarefas." />
+      <PageHeader
+        title="Histórico"
+        description="Tudo o que mudou nas suas tarefas e o que o assistente fez."
+      />
       <Tabs defaultValue="tasks" className="grid gap-4">
         <TabsList className="justify-self-start">
           <TabsTrigger value="tasks">Tarefas</TabsTrigger>
@@ -36,16 +40,10 @@ export function HistoryPage() {
           <TaskHistoryTab />
         </TabsContent>
         <TabsContent value="agent">
-          <EmptyState
-            title="O assistente chega na Fase 4"
-            description="Aqui vão aparecer as execuções do agente, com cada passo, ferramenta e resultado."
-          />
+          <AgentRunsTab />
         </TabsContent>
         <TabsContent value="conversations">
-          <EmptyState
-            title="Ainda não há conversas"
-            description="As conversas com o assistente vão ficar guardadas aqui, com busca por título."
-          />
+          <ConversationsTab />
         </TabsContent>
       </Tabs>
     </div>
