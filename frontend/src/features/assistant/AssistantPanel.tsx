@@ -78,6 +78,11 @@ function AssistantPanel({
       <DialogPrimitive.Portal>
         <DialogPrimitive.Content
           onInteractOutside={(e) => e.preventDefault()}
+          onOpenAutoFocus={(e) => {
+            // Abre já com o cursor na caixa de mensagem.
+            e.preventDefault();
+            document.getElementById('chat-input-panel')?.focus();
+          }}
           className="fixed inset-x-2 bottom-2 z-[90] flex h-[min(640px,calc(100dvh-1rem))] flex-col overflow-hidden rounded-xl border border-border bg-surface-raised shadow-lg animate-fade-in sm:inset-x-auto sm:right-4 sm:bottom-4 sm:w-[420px]"
         >
           <header className="flex items-center gap-2 border-b border-border px-3 py-2">

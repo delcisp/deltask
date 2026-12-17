@@ -58,9 +58,9 @@ export function ConversationList({ activeId, onSelect }: Props) {
             {q ? 'Nenhuma conversa com esse título.' : 'Suas conversas aparecem aqui.'}
           </p>
         ) : (
-          <ul className="grid gap-0.5">
+          <ul className="grid grid-cols-1 gap-0.5">
             {list.data.items.map((conversation) => (
-              <li key={conversation.id} className="group relative">
+              <li key={conversation.id} className="group relative min-w-0">
                 <button
                   type="button"
                   onClick={() => onSelect(conversation.id)}
@@ -73,7 +73,7 @@ export function ConversationList({ activeId, onSelect }: Props) {
                   )}
                 >
                   <MessageSquare className="size-4 shrink-0" aria-hidden />
-                  <span className="truncate">{conversation.title}</span>
+                  <span className="min-w-0 truncate">{conversation.title}</span>
                 </button>
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
