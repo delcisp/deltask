@@ -14,7 +14,7 @@ export default defineConfig({
   server: {
     port: 5173,
     // Mesma origem para a API: o cookie de refresh SameSite=Strict funciona (ADR-005).
-    proxy: { '/api': 'http://localhost:3333' },
+    proxy: { '/api': process.env.VITE_API_PROXY ?? 'http://localhost:3333' },
   },
   build: {
     rolldownOptions: {

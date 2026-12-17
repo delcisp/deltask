@@ -7,7 +7,7 @@ import {
   type Task,
 } from '@deltask/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { Button } from '@/components/ui/Button';
@@ -80,6 +80,7 @@ function TaskForm({
   const [formError, setFormError] = useState<string | null>(null);
   const due = task ? fromDueDate(task, timeZone) : { date: defaults?.date ?? '', time: '' };
 
+  const ids = useId();
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: {
@@ -125,13 +126,13 @@ function TaskForm({
         <Textarea rows={3} {...form.register('description')} />
       </Field>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Prioridade" error={errors.priority?.message}>
+        <Field label="Prioridade" error={errors.priority?.message} controlId={`${ids}-priority`}>
           <Controller
             control={form.control}
             name="priority"
             render={({ field }) => (
               <Select value={field.value} onValueChange={field.onChange}>
-                <SelectTrigger>
+                <SelectTrigger id={`${ids}-priority`}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -145,13 +146,13 @@ function TaskForm({
             )}
           />
         </Field>
-        <Field label="Status" error={errors.status?.message}>
+        <Field label="Status" error={errors.status?.message} controlId={`${ids}-status`}>
           <Controller
             control={form.control}
             name="status"
             render={({ field }) => (
               <Select value={field.value} onValueChange={field.onChange}>
-                <SelectTrigger>
+                <SelectTrigger id={`${ids}-status`}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

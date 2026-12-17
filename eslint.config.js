@@ -59,7 +59,7 @@ export default tseslint.config(
   },
   // Scripts de manutenção: Node e saída no terminal.
   {
-    files: ['scripts/**/*.mjs'],
+    files: ['scripts/**/*.mjs', 'e2e/**/*.mjs'],
     languageOptions: { globals: globals.node },
     rules: { 'no-console': 'off' },
   },

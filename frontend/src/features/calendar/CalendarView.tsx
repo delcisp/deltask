@@ -7,7 +7,7 @@ import { PriorityBadge, StatusBadge } from '@/components/common/TaskBadges';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Skeleton } from '@/components/ui/Skeleton';
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/Tabs';
+import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { useAuth } from '@/features/auth/AuthContext';
 import { tasksApi } from '@/features/tasks/api';
 import { dateInTimeZone, fromDueDate } from '@/features/tasks/dates';
@@ -68,12 +68,15 @@ export function CalendarView({ onOpen, onCreate }: Props) {
           <h2 className="mr-auto font-display text-lg font-medium" aria-live="polite">
             {mode === 'month' ? monthTitle(cursor) : weekTitle(cursor)}
           </h2>
-          <Tabs value={mode} onValueChange={(v) => setMode(v as Mode)}>
-            <TabsList>
-              <TabsTrigger value="month">Mês</TabsTrigger>
-              <TabsTrigger value="week">Semana</TabsTrigger>
-            </TabsList>
-          </Tabs>
+          <SegmentedControl<Mode>
+            label="Visualização"
+            value={mode}
+            onValueChange={setMode}
+            options={[
+              { value: 'month', label: 'Mês' },
+              { value: 'week', label: 'Semana' },
+            ]}
+          />
           <div className="flex items-center gap-1">
             <Button
               variant="outline"

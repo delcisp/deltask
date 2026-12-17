@@ -15,12 +15,18 @@ type FieldProps = {
   label: string;
   error?: string;
   hint?: string;
+  /**
+   * Id do controle quando o filho não é o próprio controle (ex.: `Controller` com `Select`):
+   * passe o mesmo id para o `SelectTrigger`, senão o rótulo não fica ligado a ele.
+   */
+  controlId?: string;
   children: ReactElement<{ id?: string; 'aria-invalid'?: boolean; 'aria-describedby'?: string }>;
 };
 
 /** Label + controle + mensagem de erro, com ids e aria ligados automaticamente. */
-export function Field({ label, error, hint, children }: FieldProps) {
-  const id = useId();
+export function Field({ label, error, hint, controlId, children }: FieldProps) {
+  const generatedId = useId();
+  const id = controlId ?? generatedId;
   const hintId = `${id}-hint`;
   const errorId = `${id}-error`;
   // A dica continua visível junto com o erro, para o leitor de tela não perder a regra.

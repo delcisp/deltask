@@ -47,7 +47,7 @@ describe('CalendarPage', () => {
     // Aparece na célula do dia e no painel lateral do dia selecionado.
     expect(screen.getAllByText('Entregar relatório')).toHaveLength(2);
 
-    await userEvent.click(screen.getByRole('tab', { name: 'Semana' }));
+    await userEvent.click(screen.getByRole('radio', { name: 'Semana' }));
     expect(calls.length).toBeGreaterThanOrEqual(2);
   });
 });

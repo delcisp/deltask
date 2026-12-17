@@ -139,9 +139,11 @@ export function AppShell() {
               <ThemeToggle onChange={(theme) => saveTheme.mutate(theme)} />
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" className="gap-2 px-2" aria-label="Menu da conta">
+                  <Button variant="ghost" className="gap-2 px-2">
+                    {/* Nome acessível = texto visível + "menu da conta" (WCAG 2.5.3). */}
                     <Avatar name={user?.name ?? ''} />
                     <span className="hidden max-w-36 truncate text-sm sm:inline">{user?.name}</span>
+                    <span className="sr-only">Menu da conta</span>
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">

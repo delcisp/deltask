@@ -19,12 +19,13 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "typecheck": "npm run typecheck --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present && tsc -p e2e",
     "test": "npm run test --workspaces --if-present",
     "db:up": "docker compose up -d postgres",
     "db:migrate": "npm run db:migrate --workspace backend",
     "prepare": "husky",
-    "check:bundle": "node scripts/check-bundle.mjs"
+    "check:bundle": "node scripts/check-bundle.mjs",
+    "e2e": "playwright test"
   },
   "lint-staged": {
     "*.{ts,tsx,js,mjs}": [
@@ -34,7 +35,9 @@
     "*.{json,md,css,yml,yaml}": "prettier --write"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.63.0",
     "eslint": "^10.17.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.8",
@@ -48,6 +51,9 @@
   "overrides": {
     "@prisma/config": {
       "effect": "^3.22.6"
+    },
+    "@axe-core/playwright": {
+      "playwright-core": "1.63.0"
     }
   }
 }
