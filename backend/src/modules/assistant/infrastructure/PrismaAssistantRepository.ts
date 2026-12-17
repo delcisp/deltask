@@ -209,8 +209,25 @@ export class PrismaAssistantRepository implements AssistantRepository {
     await this.db.agentRun.update({ where: { id }, data });
   }
 
-  findRun(userId: string, id: string): Promise<RunRecord | null> {
-    return this.db.agentRun.findFirst({ where: { id, userId } });
+  async findRun(
+    userId: string,
+    id: string,
+  ): Promise<(RunRecord & { firstUserMessage: string | null }) | null> {
+    const run = await this.db.agentRun.findFirst({ where: { id, userId } });
+    if (!run) return null;
+    const firsts = await this.firstUserMessages([id]);
+    return { ...run, firstUserMessage: firsts.get(id) ?? null };
+  }
+
+  /** Primeira mensagem do usuário de cada execução (a confirmação de um cartão não tem). */
+  private async firstUserMessages(ids: string[]): Promise<Map<string, string>> {
+    if (!ids.length) return new Map();
+    const rows = await this.db.$queryRaw<{ runId: string; content: string }[]>`
+      SELECT DISTINCT ON (m."metadata"->>'runId') m."metadata"->>'runId' AS "runId", m."content"
+      FROM "Message" m
+      WHERE m."role" = 'USER' AND m."metadata"->>'runId' = ANY(${ids}::text[])
+      ORDER BY m."metadata"->>'runId', m."createdAt" ASC`;
+    return new Map(rows.map((r) => [r.runId, r.content]));
   }
 
   async listRuns(
@@ -237,15 +254,7 @@ export class PrismaAssistantRepository implements AssistantRepository {
       }),
       this.db.agentRun.count({ where }),
     ]);
-    const ids = runs.map((r) => r.id);
-    const firsts = ids.length
-      ? await this.db.$queryRaw<{ runId: string; content: string }[]>`
-          SELECT DISTINCT ON (m."metadata"->>'runId') m."metadata"->>'runId' AS "runId", m."content"
-          FROM "Message" m
-          WHERE m."role" = 'USER' AND m."metadata"->>'runId' = ANY(${ids}::text[])
-          ORDER BY m."metadata"->>'runId', m."createdAt" ASC`
-      : [];
-    const byRun = new Map(firsts.map((f) => [f.runId, f.content]));
+    const byRun = await this.firstUserMessages(runs.map((r) => r.id));
     return {
       items: runs.map((run) => ({ ...run, firstUserMessage: byRun.get(run.id) ?? null })),
       total,

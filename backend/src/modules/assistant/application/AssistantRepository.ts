@@ -179,7 +179,10 @@ export interface AssistantRepository {
       >
     >,
   ): Promise<void>;
-  findRun(userId: string, id: string): Promise<RunRecord | null>;
+  findRun(
+    userId: string,
+    id: string,
+  ): Promise<(RunRecord & { firstUserMessage: string | null }) | null>;
   listRuns(
     userId: string,
     filter: RunFilter,

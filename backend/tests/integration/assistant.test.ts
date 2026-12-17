@@ -133,7 +133,12 @@ describe('assistente', () => {
     );
 
     const run = await ana.get(`/assistant/runs/${res.body.runId}`).expect(200);
-    expect(run.body.run).toMatchObject({ status: 'COMPLETED', provider: 'GEMINI', llmCalls: 2 });
+    expect(run.body.run).toMatchObject({
+      status: 'COMPLETED',
+      provider: 'GEMINI',
+      llmCalls: 2,
+      firstUserMessage: 'Crie uma tarefa para estudar Node.js amanhã.',
+    });
     expect(run.body.steps.map((s: { stepType: string }) => s.stepType)).toEqual([
       'INTENT',
       'TOOL_CALL',
