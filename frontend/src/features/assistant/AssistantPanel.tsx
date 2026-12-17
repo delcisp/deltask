@@ -1,6 +1,8 @@
 import { Dialog as DialogPrimitive } from 'radix-ui';
 import { Bot, Maximize2, Plus, X } from 'lucide-react';
 import {
+  Suspense,
+  lazy,
   createContext,
   useCallback,
   useContext,
@@ -12,8 +14,10 @@ import {
 import { useLocation, useNavigate } from 'react-router';
 import { DeltaMark } from '@/components/common/Logo';
 import { Button } from '@/components/ui/Button';
+import { Skeleton } from '@/components/ui/Skeleton';
 import { useAuth } from '@/features/auth/AuthContext';
-import { ChatView } from './ChatView';
+// O chat só é baixado quando o painel abre: fica fora do bundle inicial de todas as páginas.
+const ChatView = lazy(() => import('./ChatView').then((m) => ({ default: m.ChatView })));
 
 const STORAGE_KEY = 'deltask:panel-conversation';
 
@@ -86,11 +90,8 @@ function AssistantPanel({
       <DialogPrimitive.Portal>
         <DialogPrimitive.Content
           onInteractOutside={(e) => e.preventDefault()}
-          onOpenAutoFocus={(e) => {
-            // Abre já com o cursor na caixa de mensagem.
-            e.preventDefault();
-            document.getElementById('chat-input-panel')?.focus();
-          }}
+          // O foco vai para a caixa de mensagem quando o chat termina de carregar (FocusInput).
+          onOpenAutoFocus={(e) => e.preventDefault()}
           className="fixed inset-x-2 bottom-2 z-[90] flex h-[min(640px,calc(100dvh-1rem))] flex-col overflow-hidden rounded-xl border border-border bg-surface-raised shadow-lg animate-fade-in sm:inset-x-auto sm:right-4 sm:bottom-4 sm:w-[420px]"
         >
           <header className="flex items-center gap-2 border-b border-border px-3 py-2">
@@ -131,17 +132,28 @@ function AssistantPanel({
             </div>
           </header>
           <div className="min-h-0 flex-1">
-            <ChatView
-              compact
-              conversationId={conversationId}
-              onConversationCreated={select}
-              onMissing={clear}
-            />
+            <Suspense fallback={<Skeleton className="m-3 h-24" />}>
+              <ChatView
+                compact
+                conversationId={conversationId}
+                onConversationCreated={select}
+                onMissing={clear}
+              />
+              <FocusInput id="chat-input-panel" />
+            </Suspense>
           </div>
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>
   );
+}
+
+/** Abre o painel já com o cursor na caixa de mensagem, depois que o chat (lazy) monta. */
+function FocusInput({ id }: { id: string }) {
+  useEffect(() => {
+    document.getElementById(id)?.focus();
+  }, [id]);
+  return null;
 }
 
 /** Botão flutuante que abre o painel. */
