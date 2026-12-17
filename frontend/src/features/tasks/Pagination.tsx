@@ -6,18 +6,20 @@ export function Pagination({
   pageSize,
   total,
   onPageChange,
+  noun = 'tarefas',
 }: {
   page: number;
   pageSize: number;
   total: number;
   onPageChange: (page: number) => void;
+  noun?: string;
 }) {
   const pages = Math.max(1, Math.ceil(total / pageSize));
   if (pages <= 1) return null;
   return (
     <nav aria-label="Paginação" className="flex items-center justify-between gap-2 text-sm">
       <span className="text-muted-foreground">
-        Página {page} de {pages} · {total} tarefas
+        Página {page} de {pages} · {total} {noun}
       </span>
       <div className="flex gap-2">
         <Button

@@ -16,6 +16,9 @@ const KanbanPage = lazy(() =>
 const CalendarPage = lazy(() =>
   import('@/pages/CalendarPage').then((m) => ({ default: m.CalendarPage })),
 );
+const HistoryPage = lazy(() =>
+  import('@/pages/HistoryPage').then((m) => ({ default: m.HistoryPage })),
+);
 const SettingsPage = lazy(() =>
   import('@/pages/SettingsPage').then((m) => ({ default: m.SettingsPage })),
 );
@@ -47,6 +50,7 @@ export const router = createBrowserRouter([
           { path: '/tasks', element: lazyPage(<TasksPage />) },
           { path: '/kanban', element: lazyPage(<KanbanPage />) },
           { path: '/calendar', element: lazyPage(<CalendarPage />) },
+          { path: '/history', element: lazyPage(<HistoryPage />) },
           { path: '/settings', element: lazyPage(<SettingsPage />) },
         ],
       },

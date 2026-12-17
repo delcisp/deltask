@@ -14,6 +14,7 @@ import { useState } from 'react';
 import { NavLink, Outlet } from 'react-router';
 import { Logo } from '@/components/common/Logo';
 import { ThemeToggle } from '@/components/common/ThemeToggle';
+import { NotificationBell } from '@/features/notifications/NotificationBell';
 import { Avatar } from '@/components/ui/Avatar';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -38,7 +39,7 @@ const NAV: NavItem[] = [
   { to: '/kanban', label: 'Kanban', icon: KanbanSquare, available: true },
   { to: '/calendar', label: 'Calendário', icon: CalendarDays, available: true },
   { to: '/assistant', label: 'Assistente', icon: Bot, available: false },
-  { to: '/history', label: 'Histórico', icon: History, available: false },
+  { to: '/history', label: 'Histórico', icon: History, available: true },
   { to: '/settings', label: 'Configurações', icon: Settings, available: true },
 ];
 
@@ -132,6 +133,7 @@ export function AppShell() {
             <Menu />
           </Button>
           <div className="ml-auto flex items-center gap-1">
+            <NotificationBell />
             <ThemeToggle onChange={(theme) => saveTheme.mutate(theme)} />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
