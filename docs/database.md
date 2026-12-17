@@ -4,23 +4,23 @@
 
 ## 1. Decisões principais
 
-| Decisão | Motivo |
-|---|---|
-| IDs `uuid` v7 (`@default(uuid(7))`, gerados pelo Prisma) | Não expõem contagem nem são sequenciais e adivinháveis. O v7 é ordenável por tempo, o que ajuda os índices B-tree |
-| Datas em `timestamptz` (UTC); fuso em `User.timezone` (IANA) | RN-14. A conversão é feita na borda (API e UI) |
-| Enums nativos do Postgres via Prisma | Integridade no banco além do Zod (RN-04/05) |
-| Soft delete em `Task` (`deletedAt`) | Permite desfazer e mantém o histórico enquanto a tarefa existe. Um job remove fisicamente após 30 dias (Fase 5) e o `TaskHistory` vai junto (decisão consciente; o `AgentLog` fica, só com IDs) |
-| `completedAt` em `Task` | Métricas de produtividade sem varrer o histórico |
-| `position` em `Task` | Ordem no Kanban (RF-KAN-03). Novas tarefas recebem `max(position)+1024` na coluna; mover usa o ponto médio; quando o intervalo fica menor que 1e-6, a coluna é renumerada |
-| `dueHasTime` em `Task` | Distingue "dia inteiro" de "data e hora" (RF-TASK-08). Dia inteiro é gravado como 12:00 UTC da data e lido como data local, então não muda de dia se o fuso mudar |
-| Nomes de tabela e coluna | Mantemos o padrão do Prisma (PascalCase/camelCase); o SQL manual usa identificadores entre aspas |
-| Tabelas novas: `RefreshToken`, `PendingAction`, `LlmUsage`, `AgentRun`, `Notification` | Sessão revogável (ADR-005), confirmação de ações destrutivas (RN-08/09), medição de uso e cotas gratuitas por provedor (RNF-04), AI Activity Trace (ADR-011) e notificações internas (ADR-010) |
-| Preferências em `User` (`theme`, `aiProvider`, `dueSoonHours`) | Configurações (RF-SET). São poucas colunas 1:1, então não justificam tabela própria |
-| `AgentLog` vira o **passo** do trace (`runId`, `agent`, `stepType`, `summary`) | Mantém os campos pedidos no briefing e evita duplicar dados entre log e trace. `toolName` fica opcional porque passos como INTENT e RESPONSE não têm ferramenta |
-| `Message` com `toolCallId`, `toolArgs` e `metadata` | Reconstruir a sequência de function calling. Cada `function_call` é uma linha ASSISTANT e cada `function_call_output` uma linha TOOL, o que suporta chamadas paralelas |
-| `Conversation.summary` | Compactação de contexto (ver `ai-agents.md` §5) |
-| `TaskHistory.source` (USER ou AGENT) | RN-13: distinguir ações do agente |
-| `AgentLog.taskId` com `onDelete: SetNull` | O log de auditoria sobrevive à exclusão da tarefa |
+| Decisão                                                                                | Motivo                                                                                                                                                                                          |
+| -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| IDs `uuid` v7 (`@default(uuid(7))`, gerados pelo Prisma)                               | Não expõem contagem nem são sequenciais e adivinháveis. O v7 é ordenável por tempo, o que ajuda os índices B-tree                                                                               |
+| Datas em `timestamptz` (UTC); fuso em `User.timezone` (IANA)                           | RN-14. A conversão é feita na borda (API e UI)                                                                                                                                                  |
+| Enums nativos do Postgres via Prisma                                                   | Integridade no banco além do Zod (RN-04/05)                                                                                                                                                     |
+| Soft delete em `Task` (`deletedAt`)                                                    | Permite desfazer e mantém o histórico enquanto a tarefa existe. Um job remove fisicamente após 30 dias (Fase 5) e o `TaskHistory` vai junto (decisão consciente; o `AgentLog` fica, só com IDs) |
+| `completedAt` em `Task`                                                                | Métricas de produtividade sem varrer o histórico                                                                                                                                                |
+| `position` em `Task`                                                                   | Ordem no Kanban (RF-KAN-03). Novas tarefas recebem `max(position)+1024` na coluna; mover usa o ponto médio; quando o intervalo fica menor que 1e-6, a coluna é renumerada                       |
+| `dueHasTime` em `Task`                                                                 | Distingue "dia inteiro" de "data e hora" (RF-TASK-08). Dia inteiro é gravado como 12:00 UTC da data e lido como data local, então não muda de dia se o fuso mudar                               |
+| Nomes de tabela e coluna                                                               | Mantemos o padrão do Prisma (PascalCase/camelCase); o SQL manual usa identificadores entre aspas                                                                                                |
+| Tabelas novas: `RefreshToken`, `PendingAction`, `LlmUsage`, `AgentRun`, `Notification` | Sessão revogável (ADR-005), confirmação de ações destrutivas (RN-08/09), medição de uso e cotas gratuitas por provedor (RNF-04), AI Activity Trace (ADR-011) e notificações internas (ADR-010)  |
+| Preferências em `User` (`theme`, `aiProvider`, `dueSoonHours`)                         | Configurações (RF-SET). São poucas colunas 1:1, então não justificam tabela própria                                                                                                             |
+| `AgentLog` vira o **passo** do trace (`runId`, `agent`, `stepType`, `summary`)         | Mantém os campos pedidos no briefing e evita duplicar dados entre log e trace. `toolName` fica opcional porque passos como INTENT e RESPONSE não têm ferramenta                                 |
+| `Message` com `toolCallId`, `toolArgs` e `metadata`                                    | Reconstruir a sequência de function calling. Cada `function_call` é uma linha ASSISTANT e cada `function_call_output` uma linha TOOL, o que suporta chamadas paralelas                          |
+| `Conversation.summary`                                                                 | Compactação de contexto (ver `ai-agents.md` §5)                                                                                                                                                 |
+| `TaskHistory.source` (USER ou AGENT)                                                   | RN-13: distinguir ações do agente                                                                                                                                                               |
+| `AgentLog.taskId` com `onDelete: SetNull`                                              | O log de auditoria sobrevive à exclusão da tarefa                                                                                                                                               |
 
 ## 2. Diagrama (ER)
 
@@ -398,21 +398,22 @@ CREATE INDEX task_search_trgm ON "Task" USING gin
 CREATE INDEX task_active_due    ON "Task" ("userId", "dueDate")            WHERE "deletedAt" IS NULL;
 CREATE INDEX task_active_kanban ON "Task" ("userId", "status", "position") WHERE "deletedAt" IS NULL;
 ```
+
 A busca usa `$queryRaw` (tagged template) com a mesma expressão do índice.
 
 ## 5. Consultas críticas e desempenho
 
-| Consulta | Estratégia |
-|---|---|
-| Lista com filtros | `WHERE "userId" = $1 AND "deletedAt" IS NULL [...]`, paginação por offset (v1, `pageSize` ≤ 100) |
-| Atrasadas | `"status" IN ('PENDING','IN_PROGRESS') AND (("dueHasTime" AND "dueDate" < now()) OR (NOT "dueHasTime" AND ("dueDate" AT TIME ZONE 'UTC')::date < (now() AT TIME ZONE $tz)::date))`, usando o índice parcial `task_active_due`. Tarefa de dia inteiro só fica atrasada a partir da meia-noite seguinte no fuso do usuário (ADR-008). A mesma expressão fica num único helper SQL usado pelo dashboard, pelas ferramentas, pelo job de notificações e pelo campo `isOverdue` |
-| Dashboard summary | Um único `groupBy(status)` + contagem de atrasadas + `groupBy(priority)`, executados em paralelo |
-| Produtividade | `$queryRaw` (tagged template) com `date_trunc('day', "completedAt" AT TIME ZONE $tz)` |
-| Contexto do chat | Últimas N mensagens por `("conversationId", "createdAt")` |
-| Calendário | Tarefas com hora: agrupadas pela data no fuso do usuário. Tarefas de dia inteiro: agrupadas pela data UTC gravada, sem conversão |
-| Job de notificações | A cada 5 min: tarefas abertas com `dueDate` entre agora e agora + `dueSoonHours`, e atrasadas, via `task_active_due`. Ignora `deletedAt`. Insere com `ON CONFLICT ("userId", "dedupeKey") DO NOTHING` |
-| Cota do provedor | `count(*)` e `sum(tokens)` em `LlmUsage` por `(provider, createdAt)` só no boot; depois, contadores em memória |
-| Trace | `AgentLog` por `(runId, stepIndex)` |
+| Consulta            | Estratégia                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Lista com filtros   | `WHERE "userId" = $1 AND "deletedAt" IS NULL [...]`, paginação por offset (v1, `pageSize` ≤ 100)                                                                                                                                                                                                                                                                                                                                                                           |
+| Atrasadas           | `"status" IN ('PENDING','IN_PROGRESS') AND (("dueHasTime" AND "dueDate" < now()) OR (NOT "dueHasTime" AND ("dueDate" AT TIME ZONE 'UTC')::date < (now() AT TIME ZONE $tz)::date))`, usando o índice parcial `task_active_due`. Tarefa de dia inteiro só fica atrasada a partir da meia-noite seguinte no fuso do usuário (ADR-008). A mesma expressão fica num único helper SQL usado pelo dashboard, pelas ferramentas, pelo job de notificações e pelo campo `isOverdue` |
+| Dashboard summary   | Um único `groupBy(status)` + contagem de atrasadas + `groupBy(priority)`, executados em paralelo                                                                                                                                                                                                                                                                                                                                                                           |
+| Produtividade       | `$queryRaw` (tagged template) com `date_trunc('day', "completedAt" AT TIME ZONE $tz)`                                                                                                                                                                                                                                                                                                                                                                                      |
+| Contexto do chat    | Últimas N mensagens por `("conversationId", "createdAt")`                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| Calendário          | Tarefas com hora: agrupadas pela data no fuso do usuário. Tarefas de dia inteiro: agrupadas pela data UTC gravada, sem conversão                                                                                                                                                                                                                                                                                                                                           |
+| Job de notificações | A cada 5 min: tarefas abertas com `dueDate` entre agora e agora + `dueSoonHours`, e atrasadas, via `task_active_due`. Ignora `deletedAt`. Insere com `ON CONFLICT ("userId", "dedupeKey") DO NOTHING`                                                                                                                                                                                                                                                                      |
+| Cota do provedor    | `count(*)` e `sum(tokens)` em `LlmUsage` por `(provider, createdAt)` só no boot; depois, contadores em memória                                                                                                                                                                                                                                                                                                                                                             |
+| Trace               | `AgentLog` por `(runId, stepIndex)`                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 
 Meta: com 10 mil tarefas por usuário, cada consulta abaixo de 50 ms. Validamos com `EXPLAIN ANALYZE` e um seed de carga na Fase 5.
 

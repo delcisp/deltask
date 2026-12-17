@@ -64,7 +64,25 @@ export default tseslint.config(
     plugins: { 'react-hooks': reactHooks, 'react-refresh': reactRefresh },
     rules: {
       ...reactHooks.configs.recommended.rules,
-      'react-refresh/only-export-components': ['warn', { allowConstantExport: true }],
+      'react-refresh/only-export-components': [
+        'warn',
+        {
+          allowConstantExport: true,
+          // Hooks de contexto e variantes ficam junto do componente de propósito.
+          allowExportNames: [
+            'useAuth',
+            'useTheme',
+            'buttonVariants',
+            'badgeVariants',
+            'toast',
+            'createQueryClient',
+          ],
+        },
+      ],
     },
+  },
+  {
+    files: ['frontend/src/app/router.tsx'],
+    rules: { 'react-refresh/only-export-components': 'off' },
   },
 );

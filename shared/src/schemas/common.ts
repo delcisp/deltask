@@ -30,12 +30,22 @@ const MAX_BCRYPT_BYTES = 72;
 export const passwordSchema = z
   .string()
   .min(8, { message: 'A senha precisa ter pelo menos 8 caracteres' })
-  .refine((value) => new TextEncoder().encode(value).length <= MAX_BCRYPT_BYTES, {
+  .refine((value) => utf8ByteLength(value) <= MAX_BCRYPT_BYTES, {
     message: 'A senha pode ter no máximo 72 bytes',
   })
   .refine((value) => /\p{L}/u.test(value) && /\p{N}/u.test(value), {
     message: 'A senha precisa ter letras e números',
   });
+
+/** Tamanho em bytes UTF-8, sem depender de APIs do Node ou do navegador. */
+function utf8ByteLength(value: string): number {
+  let bytes = 0;
+  for (const char of value) {
+    const code = char.codePointAt(0)!;
+    bytes += code < 0x80 ? 1 : code < 0x800 ? 2 : code < 0x10000 ? 3 : 4;
+  }
+  return bytes;
+}
 
 export const nameSchema = z
   .string()
