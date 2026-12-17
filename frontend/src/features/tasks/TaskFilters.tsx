@@ -35,6 +35,12 @@ type Props = {
 /** Barra de filtros. O estado vive na URL, então dá para compartilhar e voltar. */
 export function TaskFilters({ params, onChange }: Props) {
   const [search, setSearch] = useState(params.q ?? '');
+  // Se a URL mudar por fora (voltar/avançar, link), a caixa acompanha.
+  const [syncedQ, setSyncedQ] = useState(params.q);
+  if (params.q !== syncedQ) {
+    setSyncedQ(params.q);
+    setSearch(params.q ?? '');
+  }
   const hasFilters = Boolean(params.q || params.status || params.priority || params.overdue);
 
   // Debounce da busca: só consulta a API depois de 300 ms sem digitar.

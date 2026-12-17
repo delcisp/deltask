@@ -1,4 +1,5 @@
 import {
+  canTransitionTask,
   TASK_DESCRIPTION_MAX,
   TASK_TITLE_MAX,
   TaskPriority,
@@ -90,16 +91,19 @@ function TaskForm({
       time: due.time,
     },
   });
-  const { errors, isSubmitting } = form.formState;
+  const { errors, isSubmitting, dirtyFields } = form.formState;
 
   const onSubmit = form.handleSubmit(async (values) => {
     setFormError(null);
+    const dueChanged = !task || dirtyFields.date || dirtyFields.time;
     const payload = {
       title: values.title,
       description: values.description.trim() || null,
       priority: values.priority,
       status: values.status,
-      dueDate: toDueDate(values.date, values.time, timeZone),
+      // Na edição, só manda o vencimento se ele mudou: reconstruir em minutos poderia alterar
+      // um horário com segundos e registrar uma edição que ninguém fez.
+      ...(dueChanged && { dueDate: toDueDate(values.date, values.time, timeZone) }),
     };
     try {
       if (task) await update.mutateAsync({ id: task.id, input: payload });
@@ -152,7 +156,12 @@ function TaskForm({
                 </SelectTrigger>
                 <SelectContent>
                   {TaskStatus.map((s) => (
-                    <SelectItem key={s} value={s}>
+                    <SelectItem
+                      key={s}
+                      value={s}
+                      // Na edição, só os status que a regra permite a partir do atual.
+                      disabled={task ? !canTransitionTask(task.status, s) : false}
+                    >
                       {STATUS_LABEL[s]}
                     </SelectItem>
                   ))}
