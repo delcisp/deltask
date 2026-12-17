@@ -4,18 +4,19 @@ Status: **aguardando aprovação** para iniciar a Fase 2 (Fundação).
 
 Esta versão substitui o planejamento anterior, que usava a API paga da OpenAI. A arquitetura geral, o banco, a segurança da sessão e o Design System foram reaproveitados. A parte de IA foi refeita para rodar de graça com Ollama, Gemini (plano gratuito) e Groq.
 
-| Documento                            | Conteúdo                                                                                                                                                                            |
-| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [requirements.md](requirements.md)   | Escopo, requisitos funcionais (incluindo notificações, histórico, configurações e provedores), transições de status, as 17 regras de negócio rastreadas e requisitos não funcionais |
-| [architecture.md](architecture.md)   | Debate entre os agentes e decisões, camadas, estrutura de pastas, fluxo, frontend, segurança, stack e versões                                                                       |
-| [database.md](database.md)           | Schema Prisma completo (inclui `AgentRun`, `Notification`, preferências), constraints SQL, índices, transações, idempotência e retenção                                             |
-| [api.md](api.md)                     | Contratos REST, formato de erros e respostas do assistente                                                                                                                          |
-| [ai-agents.md](ai-agents.md)         | Orquestrador, especialistas, as 12 ferramentas, contexto, confirmação, AI Activity Trace, guardas e testes                                                                          |
-| [ai-providers.md](ai-providers.md)   | Ollama, Gemini e Groq: limites gratuitos (dez/2026), camada AI Provider, variáveis de ambiente, configuração e hardware                                                             |
-| [security.md](security.md)           | Ameaças e controles da API, da sessão e do agente; segredos, logs, privacidade e checklist de testes                                                                                |
-| [design-system.md](design-system.md) | Identidade visual, tokens com contraste verificado, componentes e telas                                                                                                             |
-| [roadmap.md](roadmap.md)             | Fases 2 a 6, dependências, riscos, custos (zero) e critérios de aceitação                                                                                                           |
-| [decisions/](decisions/README.md)    | ADRs 001–011                                                                                                                                                                        |
+| Documento                              | Conteúdo                                                                                                                                                                            |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [requirements.md](requirements.md)     | Escopo, requisitos funcionais (incluindo notificações, histórico, configurações e provedores), transições de status, as 17 regras de negócio rastreadas e requisitos não funcionais |
+| [architecture.md](architecture.md)     | Debate entre os agentes e decisões, camadas, estrutura de pastas, fluxo, frontend, segurança, stack e versões                                                                       |
+| [database.md](database.md)             | Schema Prisma completo (inclui `AgentRun`, `Notification`, preferências), constraints SQL, índices, transações, idempotência e retenção                                             |
+| [api.md](api.md)                       | Contratos REST, formato de erros e respostas do assistente                                                                                                                          |
+| [ai-agents.md](ai-agents.md)           | Orquestrador, especialistas, as 12 ferramentas, contexto, confirmação, AI Activity Trace, guardas e testes                                                                          |
+| [ai-providers.md](ai-providers.md)     | Ollama, Gemini e Groq: limites gratuitos (dez/2026), camada AI Provider, variáveis de ambiente, configuração e hardware                                                             |
+| [security.md](security.md)             | Ameaças e controles da API, da sessão e do agente; segredos, logs, privacidade e checklist de testes                                                                                |
+| [design-system.md](design-system.md)   | Identidade visual, tokens com contraste verificado, componentes e telas                                                                                                             |
+| [roadmap.md](roadmap.md)               | Fases 2 a 6, dependências, riscos, custos (zero) e critérios de aceitação                                                                                                           |
+| [decisions/](decisions/README.md)      | ADRs 001–015                                                                                                                                                                        |
+| [quality-report.md](quality-report.md) | Relatório de qualidade da Fase 5: segurança, desempenho, acessibilidade e E2E                                                                                                       |
 
 ## O que mudou em relação ao plano anterior
 

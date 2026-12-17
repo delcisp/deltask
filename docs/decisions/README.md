@@ -16,5 +16,6 @@
 | [012](ADR-012-typescript-6.md)                  | TypeScript 6.0 em vez de 7.0 na v1         | Aceito              |
 | [013](ADR-013-node-22.md)                       | Node.js 22.22+ como versão mínima          | Aceito              |
 | [014](ADR-014-ajustes-da-fase-4.md)             | Ajustes de implementação do assistente     | Aceito              |
+| [015](ADR-015-ajustes-da-fase-5.md)             | Decisões da Fase 5 (qualidade)             | Aceito              |
 
 Formato: Contexto → Alternativas → Decisão → Consequências. Um ADR aceito não é editado; mudanças geram um ADR novo que o substitui.
