@@ -32,6 +32,16 @@ describe('notificações', () => {
     });
   });
 
+  it('criar já concluída também avisa; avisos de tarefas excluídas somem da lista', async () => {
+    const { client } = await setup();
+    const { body: task } = await client.create({ title: 'Feita', status: 'COMPLETED' }).expect(201);
+    let res = await client.get('/notifications').expect(200);
+    expect(res.body).toMatchObject({ total: 1, unreadCount: 1 });
+    await client.delete(`/tasks/${task.id}`).expect(204);
+    res = await client.get('/notifications').expect(200);
+    expect(res.body).toMatchObject({ total: 0, unreadCount: 0 });
+  });
+
   it('job gera avisos de vencimento próximo e de atraso, uma vez só', async () => {
     const { client, job } = await setup();
     const make = async (title: string, dueDate: string, extra: object = {}) =>

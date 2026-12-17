@@ -81,6 +81,15 @@ describe('tarefas', () => {
     expect(list.body.total).toBe(1);
   });
 
+  it('Idempotency-Key de uma tarefa excluída responde 409', async () => {
+    const { client } = await setup();
+    const headers = { 'Idempotency-Key': 'chave-apagada' };
+    const { body } = await client.create({ title: 'Some' }, headers).expect(201);
+    await client.delete(`/tasks/${body.id}`).expect(204);
+    const res = await client.create({ title: 'Some' }, headers).expect(409);
+    expect(res.body.code).toBe('IDEMPOTENCY_KEY_REUSED');
+  });
+
   it('isola tarefas entre usuários (404 em tudo)', async () => {
     const app = buildTestApp();
     const ana = api(app, { token: (await registerUser(app)).accessToken });
@@ -264,6 +273,7 @@ describe('tarefas', () => {
       await client.create({ title: 'Hora passada', dueDate: '2026-12-18T00:30:00-03:00' });
       await client.create({ title: 'Hora futura', dueDate: '2026-12-18T09:00:00-03:00' });
       await client.create({ title: 'Ontem concluída', dueDate: '2026-12-17', status: 'COMPLETED' });
+      await client.create({ title: 'Sem prazo' });
 
       const all = await client.get('/tasks?pageSize=100');
       const overdue = Object.fromEntries(
@@ -275,6 +285,7 @@ describe('tarefas', () => {
         'Hora passada': true,
         'Hora futura': false,
         'Ontem concluída': false,
+        'Sem prazo': false,
       });
 
       const filtered = await client.get('/tasks?overdue=true&sort=dueDate:asc');
@@ -282,7 +293,7 @@ describe('tarefas', () => {
         'Ontem',
         'Hora passada',
       ]);
-      expect((await client.get('/tasks?overdue=false')).body.total).toBe(3);
+      expect((await client.get('/tasks?overdue=false')).body.total).toBe(4);
     });
 
     it('filtra por intervalo de vencimento no fuso do usuário', async () => {

@@ -73,10 +73,11 @@ describe('dashboard', () => {
     expect(res.body.completedPerDay.every((d: { count: number }) => d.count === 0)).toBe(true);
   });
 
-  it('lista os próximos prazos (7 dias), sem atrasadas nem concluídas', async () => {
+  it('lista os próximos 7 dias (hoje incluído), sem atrasadas nem concluídas', async () => {
     const { client } = await setup();
     await client.create({ title: 'Hoje', dueDate: '2026-12-18' });
     await client.create({ title: 'Em 3 dias', dueDate: '2026-12-21T10:00:00-03:00' });
+    await client.create({ title: 'Em 6 dias', dueDate: '2026-12-24' });
     await client.create({ title: 'Em 7 dias', dueDate: '2026-12-25' });
     await client.create({ title: 'Em 10 dias', dueDate: '2026-12-28' });
     await client.create({ title: 'Ontem', dueDate: '2026-12-17' });
@@ -86,7 +87,7 @@ describe('dashboard', () => {
     expect(res.body.items.map((t: { title: string }) => t.title)).toEqual([
       'Hoje',
       'Em 3 dias',
-      'Em 7 dias',
+      'Em 6 dias',
     ]);
   });
 
