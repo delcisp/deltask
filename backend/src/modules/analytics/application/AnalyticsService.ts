@@ -102,14 +102,14 @@ export class AnalyticsService {
     return this.recentActivity(userId);
   }
 
-  /** RF-DASH-06: abertas que vencem de hoje até daqui a 7 dias, sem as já atrasadas. */
+  /** RF-DASH-06: abertas que vencem nos próximos 7 dias (hoje incluído), sem as atrasadas. */
   async upcoming(userId: string): Promise<Task[]> {
     const timeZone = await this.timeZoneOf(userId);
     const now = this.clock.now();
     const today = dateInTimeZone(now, timeZone);
     const tasks = await this.analytics.upcoming(
       userId,
-      dueRange(today, addDays(today, UPCOMING_DAYS), timeZone),
+      dueRange(today, addDays(today, UPCOMING_DAYS - 1), timeZone),
       { now, allDayBefore: utcMidnight(today) },
       UPCOMING_LIMIT,
     );

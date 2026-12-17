@@ -67,7 +67,11 @@ export class TaskService {
         ...parseDueDate(input.dueDate ?? null),
         completedAt: input.status === 'COMPLETED' ? now : null,
       },
-      { source: options.source ?? 'USER', idempotencyKey: options.idempotencyKey },
+      {
+        source: options.source ?? 'USER',
+        idempotencyKey: options.idempotencyKey,
+        completedNotification: input.status === 'COMPLETED',
+      },
     );
     return { task: await this.present(userId, task), created };
   }
