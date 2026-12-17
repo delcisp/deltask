@@ -24,6 +24,7 @@ const SORT_LABEL: Record<TaskSort, string> = {
   'createdAt:asc': 'Criadas primeiro',
   'updatedAt:desc': 'Editadas por último',
   'updatedAt:asc': 'Editadas há mais tempo',
+  'position:asc': 'Ordem do Kanban', // usada só pelo Kanban
 };
 
 type Props = {
@@ -103,7 +104,7 @@ export function TaskFilters({ params, onChange }: Props) {
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
-          {TaskSort.map((s) => (
+          {TaskSort.filter((s) => s !== 'position:asc').map((s) => (
             <SelectItem key={s} value={s}>
               {SORT_LABEL[s]}
             </SelectItem>

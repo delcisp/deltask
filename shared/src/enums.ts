@@ -4,6 +4,21 @@ export type TaskPriority = (typeof TaskPriority)[number];
 export const TaskStatus = ['PENDING', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED'] as const;
 export type TaskStatus = (typeof TaskStatus)[number];
 
+/**
+ * Transições de status permitidas (requirements.md, RF-TASK). O backend é a fonte da verdade;
+ * o frontend usa a mesma tabela só para não oferecer movimentos que seriam recusados.
+ */
+export const TASK_TRANSITIONS: Record<TaskStatus, readonly TaskStatus[]> = {
+  PENDING: ['IN_PROGRESS', 'COMPLETED', 'CANCELLED'],
+  IN_PROGRESS: ['PENDING', 'COMPLETED', 'CANCELLED'],
+  COMPLETED: ['PENDING', 'IN_PROGRESS'],
+  CANCELLED: ['PENDING'],
+};
+
+export function canTransitionTask(from: TaskStatus, to: TaskStatus): boolean {
+  return from === to || TASK_TRANSITIONS[from].includes(to);
+}
+
 export const ThemePreference = ['SYSTEM', 'LIGHT', 'DARK'] as const;
 export type ThemePreference = (typeof ThemePreference)[number];
 

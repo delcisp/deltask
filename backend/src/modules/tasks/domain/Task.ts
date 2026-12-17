@@ -1,4 +1,10 @@
-import type { Task, TaskAction, TaskPriority, TaskStatus } from '@deltask/shared';
+import {
+  canTransitionTask,
+  type Task,
+  type TaskAction,
+  type TaskPriority,
+  type TaskStatus,
+} from '@deltask/shared';
 import { allDayToInstant, dateInTimeZone, utcDate } from '../../../shared/time.js';
 import { InvalidStatusTransitionError } from './errors.js';
 
@@ -24,16 +30,9 @@ export const OPEN_STATUSES: readonly TaskStatus[] = ['PENDING', 'IN_PROGRESS'];
 /** Espaço entre posições no Kanban, para inserir entre dois cartões sem renumerar. */
 export const POSITION_GAP = 1024;
 
-/** Transições permitidas (requirements.md, RF-TASK). A mesma regra serve REST e agente. */
-const ALLOWED: Record<TaskStatus, readonly TaskStatus[]> = {
-  PENDING: ['IN_PROGRESS', 'COMPLETED', 'CANCELLED'],
-  IN_PROGRESS: ['PENDING', 'COMPLETED', 'CANCELLED'],
-  COMPLETED: ['PENDING', 'IN_PROGRESS'],
-  CANCELLED: ['PENDING'],
-};
-
+/** Transições permitidas: a tabela fica no shared, para o frontend usar a mesma regra. */
 export function canTransition(from: TaskStatus, to: TaskStatus): boolean {
-  return from === to || ALLOWED[from].includes(to);
+  return canTransitionTask(from, to);
 }
 
 /** Valida a transição e devolve os campos que mudam junto com o status. */

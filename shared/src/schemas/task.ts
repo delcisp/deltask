@@ -93,6 +93,8 @@ export const TaskSort = [
   'createdAt:desc',
   'updatedAt:asc',
   'updatedAt:desc',
+  /** Ordem dos cartões no Kanban. */
+  'position:asc',
 ] as const;
 export type TaskSort = (typeof TaskSort)[number];
 
