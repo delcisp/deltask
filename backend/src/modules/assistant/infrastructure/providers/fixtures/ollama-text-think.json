@@ -1,0 +1,11 @@
+{
+  "model": "qwen3.5:9b",
+  "message": {
+    "role": "assistant",
+    "content": "<think>o usuário quer...</think>Criei a tarefa **Estudar Node.js** para amanhã."
+  },
+  "done_reason": "stop",
+  "done": true,
+  "prompt_eval_count": 1900,
+  "eval_count": 22
+}

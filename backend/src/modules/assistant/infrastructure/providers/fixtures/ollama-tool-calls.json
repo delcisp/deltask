@@ -1,0 +1,16 @@
+{
+  "model": "qwen3.5:9b",
+  "created_at": "2026-12-17T18:00:00.000Z",
+  "message": {
+    "role": "assistant",
+    "content": "",
+    "tool_calls": [
+      { "function": { "name": "listTasks", "arguments": { "query": "documentação" } } },
+      { "function": { "name": "getOverdueTasks", "arguments": {} } }
+    ]
+  },
+  "done_reason": "stop",
+  "done": true,
+  "prompt_eval_count": 1830,
+  "eval_count": 41
+}
