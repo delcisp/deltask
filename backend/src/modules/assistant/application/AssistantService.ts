@@ -312,7 +312,7 @@ export class AssistantService {
         steps,
         caller,
         'FAILED',
-        aborted ? 'CLIENT_ABORTED' : 'INTERNAL',
+        aborted ? 'CLIENT_ABORTED' : signal.aborted ? 'RUN_TIMEOUT' : 'INTERNAL',
       );
       if (signal.aborted && !aborted) {
         throw new AppError(

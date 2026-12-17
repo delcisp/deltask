@@ -84,38 +84,44 @@ export class PrismaTaskRepository implements TaskRepository {
     steps: BatchStep[],
     options: { source: HistoryEntryData['source'] },
   ): Promise<TaskRecord[]> {
-    return this.db.$transaction(async (tx) => {
-      const results: TaskRecord[] = [];
-      for (const step of steps) {
-        if (step.kind === 'create') {
-          // Repetição de um lote já executado: devolve a tarefa criada antes, sem duplicar.
-          const existing = step.idempotencyKey
-            ? await tx.task.findFirst({ where: { userId, idempotencyKey: step.idempotencyKey } })
-            : null;
-          results.push(
-            existing ??
-              (await createInTx(tx, userId, step.data, {
-                source: options.source,
-                idempotencyKey: step.idempotencyKey,
-                completedNotification: step.completedNotification,
-              })),
-          );
-          continue;
-        }
-        const task = await mutateInTx(tx, userId, step.id, (current, ctx) => {
-          if (
-            step.expectedUpdatedAt &&
-            current.updatedAt.getTime() !== step.expectedUpdatedAt.getTime()
-          ) {
-            throw new TaskChangedError();
+    return this.db.$transaction(
+      async (tx) => {
+        const results: TaskRecord[] = [];
+        for (const step of steps) {
+          if (step.kind === 'create') {
+            // Repetição de um lote já executado: devolve a tarefa criada antes, sem duplicar.
+            const existing = step.idempotencyKey
+              ? await tx.task.findFirst({ where: { userId, idempotencyKey: step.idempotencyKey } })
+              : null;
+            // Igual ao create avulso: a chave que criou uma tarefa já excluída não a devolve.
+            if (existing?.deletedAt) throw new IdempotencyKeyReusedError();
+            results.push(
+              existing ??
+                (await createInTx(tx, userId, step.data, {
+                  source: options.source,
+                  idempotencyKey: step.idempotencyKey,
+                  completedNotification: step.completedNotification,
+                })),
+            );
+            continue;
           }
-          return step.plan(current, ctx);
-        });
-        if (!task) throw new NotFoundError('Tarefa');
-        results.push(task);
-      }
-      return results;
-    });
+          const task = await mutateInTx(tx, userId, step.id, (current, ctx) => {
+            if (
+              step.expectedUpdatedAt &&
+              current.updatedAt.getTime() !== step.expectedUpdatedAt.getTime()
+            ) {
+              throw new TaskChangedError();
+            }
+            return step.plan(current, ctx);
+          });
+          if (!task) throw new NotFoundError('Tarefa');
+          results.push(task);
+        }
+        return results;
+        // Até 20 operações com bloqueio de linha: o padrão de 5 s do Prisma é justo demais.
+      },
+      { timeout: 15_000 },
+    );
   }
 
   async history(userId: string, taskId: string): Promise<HistoryEntryRecord[]> {

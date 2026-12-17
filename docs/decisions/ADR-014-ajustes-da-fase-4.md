@@ -21,6 +21,9 @@ A Fase 4 implementou o plano de `ai-agents.md` e `ai-providers.md`. Alguns ponto
 9. **Cotas contadas a partir de `LlmUsage`.** O `QuotaGuard` consulta o banco em vez de manter contadores em memória: sobrevive a reinícios sem reidratação. A cota diária do Gemini usa a meia-noite do Pacífico; as demais, UTC.
 10. **IDs de provedor em maiúsculas na API** (`OLLAMA`, `GEMINI`, `GROQ`), iguais ao enum do banco e à preferência do usuário.
 11. **Fixtures dos adaptadores escritas a partir da documentação** de cada API, porque o ambiente de desenvolvimento não tinha Ollama nem chaves. Elas devem ser trocadas por respostas reais gravadas assim que houver acesso.
+12. **Limite diário por usuário conta execuções, não mensagens.** Mensagens são apagadas com a conversa; execuções (`AgentRun`) ficam. Assim, excluir conversas não zera o limite.
+13. **Uma operação por tarefa em cada pedido.** Se o modelo tenta alterar de novo uma tarefa já gravada ou já no cartão, a ferramenta devolve `LIMIT_REACHED` e pede para combinar as mudanças numa só chamada. Sem isso, a segunda operação sempre falharia com `TASK_CHANGED` na confirmação.
+14. **Delimitador à prova de aninhamento.** `stripDelimiter` repete até estabilizar e `wrapData` escapa `<` e `>` dentro do JSON, para nenhum texto do usuário fechar o bloco `<dados_do_usuario>`.
 
 ## Consequências
 

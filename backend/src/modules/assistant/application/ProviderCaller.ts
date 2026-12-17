@@ -62,7 +62,11 @@ export class ProviderCaller {
         await this.record(id, provider.model, purpose, started, 'ok', res.usage);
         return res;
       } catch (error) {
-        if (signal.aborted) throw error;
+        if (signal.aborted) {
+          // A chamada pode ter chegado ao provedor: conta para a cota e para as estatísticas.
+          await this.record(id, provider.model, purpose, started, 'error');
+          throw error;
+        }
         const err =
           error instanceof LlmProviderError
             ? error

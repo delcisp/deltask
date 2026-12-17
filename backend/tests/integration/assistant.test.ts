@@ -306,6 +306,25 @@ describe('assistente', () => {
     expect(res.body.pendingAction.preview.items).toHaveLength(4);
   });
 
+  it('duas operações na mesma tarefa no mesmo pedido: a segunda é recusada, não vira um cartão impossível', async () => {
+    const { app, gemini } = setup();
+    const ana = await login(app);
+    const task = await ana.task({ title: 'Relatório' });
+    const id = await ana.conversation();
+    gemini.queue(
+      calls(
+        ['updateTask', { taskId: task.id, priority: 'HIGH' }],
+        ['completeTask', { taskId: task.id }],
+      ),
+      text('Prioridade alterada.'),
+    );
+    const res = await ana.say(id, 'Suba a prioridade do relatório e conclua').expect(200);
+    expect(res.body.actions).toHaveLength(1);
+    expect(res.body.pendingAction).toBeNull();
+    const toolResult = gemini.requests[1]!.messages.filter((m) => m.role === 'tool').at(-1)!;
+    expect((toolResult as { content: string }).content).toContain('LIMIT_REACHED');
+  });
+
   it('isolamento: o modelo não alcança tarefas de outro usuário pelo ID', async () => {
     const { app, gemini } = setup();
     const ana = await login(app);
@@ -559,6 +578,10 @@ describe('assistente', () => {
     perUser.gemini.queue(text('ok'));
     await bia.say(conv, 'oi').expect(200);
     expect((await bia.say(conv, 'oi de novo').expect(429)).body.code).toBe('AI_USER_QUOTA');
+    // Excluir a conversa não zera o limite: a contagem é por execução, não por mensagem.
+    await bia.delete(`/assistant/conversations/${conv}`).expect(204);
+    const conv2 = await bia.conversation();
+    expect((await bia.say(conv2, 'oi').expect(429)).body.code).toBe('AI_USER_QUOTA');
 
     const none = setup({ noProviders: true });
     const cris = await login(none.app, 'cris@example.com');

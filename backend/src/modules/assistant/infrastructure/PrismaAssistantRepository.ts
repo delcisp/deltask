@@ -189,9 +189,9 @@ export class PrismaAssistantRepository implements AssistantRepository {
   }
 
   countUserMessagesSince(userId: string, since: Date): Promise<number> {
-    return this.db.message.count({
-      where: { role: 'USER', createdAt: { gte: since }, conversation: { userId } },
-    });
+    // Conta execuções (uma por mensagem enviada ao modelo), não mensagens: elas sobrevivem à
+    // exclusão da conversa, então apagar conversas não zera o limite diário.
+    return this.db.agentRun.count({ where: { userId, startedAt: { gte: since } } });
   }
 
   // ---------- Execuções e trace ----------

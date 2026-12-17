@@ -89,15 +89,6 @@ export class ConfirmationService {
         'A ação guardada não passou na validação.',
       );
     }
-    const claimed = await this.repo.transitionPendingAction(userId, id, 'CONFIRMED', now, {
-      from: 'PENDING',
-      notExpiredAt: now,
-    });
-    if (!claimed) {
-      const fresh = await this.load(userId, id);
-      throw new PendingActionClosedError(fresh.status === 'PENDING' ? 'EXPIRED' : fresh.status);
-    }
-
     let step = action.runId ? await this.repo.nextStepIndex(action.runId) : 0;
     const addStep = (
       data: Omit<
@@ -112,17 +103,27 @@ export class ConfirmationService {
         stepIndex: step++,
         ...data,
       });
-    await addStep({
-      agent: 'USER',
-      stepType: 'CONFIRMED',
-      summary: `Você aprovou: ${action.preview.summary}`.slice(0, 300),
-      executionStatus: 'SUCCESS',
+    const claimed = await this.repo.transitionPendingAction(userId, id, 'CONFIRMED', now, {
+      from: 'PENDING',
+      notExpiredAt: now,
     });
+    if (!claimed) {
+      const fresh = await this.load(userId, id);
+      throw new PendingActionClosedError(fresh.status === 'PENDING' ? 'EXPIRED' : fresh.status);
+    }
 
     const { operations, labels, tools } = parsed.data;
     const started = Date.now();
     let results: Awaited<ReturnType<TaskService['applyBatch']>>;
     try {
+      // Depois do claim, tudo fica no try: se algo falhar, a ação vai para FAILED e não
+      // fica presa em CONFIRMED.
+      await addStep({
+        agent: 'USER',
+        stepType: 'CONFIRMED',
+        summary: `Você aprovou: ${action.preview.summary}`.slice(0, 300),
+        executionStatus: 'SUCCESS',
+      });
       results = await this.tasks.applyBatch(userId, operations as TaskBatchOperation[], {
         source: 'AGENT',
       });

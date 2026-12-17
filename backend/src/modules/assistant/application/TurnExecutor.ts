@@ -1,8 +1,8 @@
 import type { AssistantAction, PendingActionPreview, ToolName } from '@deltask/shared';
 import type { TaskBatchOperation, TaskService } from '../../tasks/index.js';
 import type { LlmToolCall } from './ports/LlmProvider.js';
-import { fromAppError } from './tools/definitions.js';
-import { BULK_MAX } from './tools/definitions.js';
+import { AppError } from '../../../shared/errors/AppError.js';
+import { BULK_MAX, fromAppError } from './tools/definitions.js';
 import { normalizeArgs, type ToolRegistry } from './tools/ToolRegistry.js';
 import {
   actionFor,
@@ -61,6 +61,8 @@ export class TurnExecutor implements ToolRunner {
   touched = false;
   private calls = 0;
   private writes = 0;
+  /** Tarefas já gravadas neste turno: uma segunda operação nelas falharia no cartão. */
+  private readonly writtenIds = new Set<string>();
   private readonly failures = new Map<string, number>();
   private readonly cache = new Map<string, { outcome: ToolOutcome; write: boolean }>();
 
@@ -166,7 +168,12 @@ export class TurnExecutor implements ToolRunner {
         }
       }
     } catch (error) {
-      outcome = fromAppError(error);
+      // Falha inesperada (banco, transação) vira erro da ferramenta: o turno continua e o que
+      // já foi gravado aparece para o usuário. O código INTERNAL fica no trace.
+      outcome =
+        error instanceof AppError
+          ? fromAppError(error)
+          : toolError('INTERNAL', 'Falha inesperada ao executar a ferramenta', undefined, false);
     }
     if (outcome.ok && outcome.refs) this.addRefs(outcome.refs);
     if (outcome.ok && outcome.status === 'DONE' && outcome.actions)
@@ -185,6 +192,7 @@ export class TurnExecutor implements ToolRunner {
       source: 'AGENT',
     });
     this.writes++;
+    for (const { task } of results) this.writtenIds.add(task.id);
     const actions: AssistantAction[] = results.map(({ operation, task }, i) => ({
       type: actionFor(operation),
       taskId: task.id,
@@ -208,6 +216,22 @@ export class TurnExecutor implements ToolRunner {
   }
 
   private queue(tool: ToolName, prepared: PreparedWrite): ToolOutcome {
+    // Duas operações na mesma tarefa: a primeira muda o updatedAt e a segunda sempre daria
+    // TASK_CHANGED na confirmação. Melhor recusar agora e o modelo combinar numa só.
+    const queuedIds = new Set(
+      (this.pending?.operations ?? []).flatMap((op) => (op.kind === 'create' ? [] : [op.id])),
+    );
+    const conflict = prepared.operations.find(
+      (op) => op.kind !== 'create' && (queuedIds.has(op.id) || this.writtenIds.has(op.id)),
+    );
+    if (conflict) {
+      return toolError(
+        'LIMIT_REACHED',
+        'Esta tarefa já foi alterada ou já tem uma mudança esperando confirmação neste pedido',
+        'Combine as mudanças numa única chamada (ex.: updateTask com todos os campos).',
+        false,
+      );
+    }
     const current = this.pending?.operations.length ?? 0;
     if (current + prepared.operations.length > BULK_MAX) {
       return toolError(
