@@ -6,18 +6,18 @@
 
 Cada especialista analisou os requisitos de forma independente. Onde houve divergência, o Software Architect decidiu e registrou o motivo.
 
-| Tema | Propostas | Decisão do Architect |
-|---|---|---|
-| Estilo arquitetural | Backend: MVC simples (controllers, services, repositories). Architect: Clean Architecture completa por módulo. AI: separar o motor de IA em um serviço Python. | **Modular Monolith em TypeScript, com camadas por módulo.** Domínio e aplicação ficam isolados; a infraestrutura entra por interfaces. Um serviço Python dobraria deploy, CI e contratos sem ganho para três especialistas e doze ferramentas (ADR-001, ADR-004). |
-| DDD | Database: modelo anêmico. Architect: DDD tático completo. | **DDD leve.** Entidade `Task` com invariantes (transições de status, `completedAt`) e objetos de valor (`Priority`, `TaskStatus`, `DueDate`). Sem agregados complexos, eventos de domínio distribuídos ou CQRS, porque o domínio é pequeno. |
-| Injeção de dependências | Backend: tsyringe ou inversify. Reviewer: sem container. | **Composition root manual** (`backend/src/container.ts`). É explícita, tipada e não depende de decorators ou reflect-metadata (ADR-002). |
-| Contratos frontend ↔ backend | Frontend: tipos gerados do OpenAPI. Backend: Zod compartilhado. | **Pacote `shared/` com schemas Zod.** É a fonte única: o backend valida com eles, o frontend reutiliza nos formulários (React Hook Form) e o OpenAPI é gerado a partir deles com `zod-to-openapi` (ADR-003). |
-| Sessão | Security: cookie de sessão. Frontend: JWT no localStorage. | **Access JWT de 15 min em memória + refresh token rotativo em cookie `httpOnly`, `Secure` e `SameSite=Strict`**, com hash do refresh no banco. Evita roubo de token via XSS e permite revogação (ADR-005). |
-| Framework de agentes | AI: LangGraph ou Google ADK. Reviewer: Vercel AI SDK (multi-provedor). Architect: loop próprio. | **Loop de orquestração próprio atrás da interface `LlmProvider`**, com adaptadores Ollama, Gemini e Groq (ADR-004, ADR-009). Frameworks acoplam a um provedor (ADK) ou trazem abstração demais (LangGraph); o AI SDK depende de provider da comunidade para o Ollama. |
-| Provedor de IA padrão | AI: Gemini (melhor qualidade). Security: Ollama (privacidade). QA: Fake em todos os testes. | **Ollama como padrão local, Gemini gratuito como padrão de nuvem, Groq opcional, Fake nos testes** (ADR-009). O plano gratuito do Gemini tem cota baixa e usa os dados para treino; o Ollama não tem custo nem cota. |
-| Notificações | Backend: fila (BullMQ + Redis). Architect: job no próprio processo. | **Job in-process com `setInterval` + `pg_try_advisory_lock`** e `dedupeKey` único (ADR-010). Redis seria mais um serviço para instalar sem necessidade nesta escala. |
-| Activity Trace | AI: o modelo descreve o que fez. Security: só fatos registrados pelo backend. | **Só fatos do backend com textos em template** (ADR-011). Não expõe raciocínio do modelo e não pode ser falsificado por ele. |
-| Tempo real | Frontend: WebSocket para o Kanban. | **Não na v1.** Usuário único: TanStack Query com invalidação após cada mutação basta. |
+| Tema                         | Propostas                                                                                                                                                      | Decisão do Architect                                                                                                                                                                                                                                                  |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Estilo arquitetural          | Backend: MVC simples (controllers, services, repositories). Architect: Clean Architecture completa por módulo. AI: separar o motor de IA em um serviço Python. | **Modular Monolith em TypeScript, com camadas por módulo.** Domínio e aplicação ficam isolados; a infraestrutura entra por interfaces. Um serviço Python dobraria deploy, CI e contratos sem ganho para três especialistas e doze ferramentas (ADR-001, ADR-004).     |
+| DDD                          | Database: modelo anêmico. Architect: DDD tático completo.                                                                                                      | **DDD leve.** Entidade `Task` com invariantes (transições de status, `completedAt`) e objetos de valor (`Priority`, `TaskStatus`, `DueDate`). Sem agregados complexos, eventos de domínio distribuídos ou CQRS, porque o domínio é pequeno.                           |
+| Injeção de dependências      | Backend: tsyringe ou inversify. Reviewer: sem container.                                                                                                       | **Composition root manual** (`backend/src/container.ts`). É explícita, tipada e não depende de decorators ou reflect-metadata (ADR-002).                                                                                                                              |
+| Contratos frontend ↔ backend | Frontend: tipos gerados do OpenAPI. Backend: Zod compartilhado.                                                                                                | **Pacote `shared/` com schemas Zod.** É a fonte única: o backend valida com eles, o frontend reutiliza nos formulários (React Hook Form) e o OpenAPI é gerado a partir deles com `zod-to-openapi` (ADR-003).                                                          |
+| Sessão                       | Security: cookie de sessão. Frontend: JWT no localStorage.                                                                                                     | **Access JWT de 15 min em memória + refresh token rotativo em cookie `httpOnly`, `Secure` e `SameSite=Strict`**, com hash do refresh no banco. Evita roubo de token via XSS e permite revogação (ADR-005).                                                            |
+| Framework de agentes         | AI: LangGraph ou Google ADK. Reviewer: Vercel AI SDK (multi-provedor). Architect: loop próprio.                                                                | **Loop de orquestração próprio atrás da interface `LlmProvider`**, com adaptadores Ollama, Gemini e Groq (ADR-004, ADR-009). Frameworks acoplam a um provedor (ADK) ou trazem abstração demais (LangGraph); o AI SDK depende de provider da comunidade para o Ollama. |
+| Provedor de IA padrão        | AI: Gemini (melhor qualidade). Security: Ollama (privacidade). QA: Fake em todos os testes.                                                                    | **Ollama como padrão local, Gemini gratuito como padrão de nuvem, Groq opcional, Fake nos testes** (ADR-009). O plano gratuito do Gemini tem cota baixa e usa os dados para treino; o Ollama não tem custo nem cota.                                                  |
+| Notificações                 | Backend: fila (BullMQ + Redis). Architect: job no próprio processo.                                                                                            | **Job in-process com `setInterval` + `pg_try_advisory_lock`** e `dedupeKey` único (ADR-010). Redis seria mais um serviço para instalar sem necessidade nesta escala.                                                                                                  |
+| Activity Trace               | AI: o modelo descreve o que fez. Security: só fatos registrados pelo backend.                                                                                  | **Só fatos do backend com textos em template** (ADR-011). Não expõe raciocínio do modelo e não pode ser falsificado por ele.                                                                                                                                          |
+| Tempo real                   | Frontend: WebSocket para o Kanban.                                                                                                                             | **Não na v1.** Usuário único: TanStack Query com invalidação após cada mutação basta.                                                                                                                                                                                 |
 
 ## 2. Visão de alto nível
 
@@ -52,18 +52,19 @@ Cada especialista analisou os requisitos de forma independente. Onde houve diver
 
 ## 3. Camadas (dentro de cada módulo)
 
-| Camada | Pasta | Pode depender de | Conteúdo |
-|---|---|---|---|
-| Presentation | `http/` | application, `shared/` | Routers, controllers finos, mapeamento de DTO, Swagger |
-| Application | `application/` | domain, portas (interfaces) | Casos de uso, orquestração, autorização por dono |
-| Domain | `domain/` | nada externo | Entidades, objetos de valor, regras, erros de domínio |
+| Camada         | Pasta             | Pode depender de                        | Conteúdo                                                                     |
+| -------------- | ----------------- | --------------------------------------- | ---------------------------------------------------------------------------- |
+| Presentation   | `http/`           | application, `shared/`                  | Routers, controllers finos, mapeamento de DTO, Swagger                       |
+| Application    | `application/`    | domain, portas (interfaces)             | Casos de uso, orquestração, autorização por dono                             |
+| Domain         | `domain/`         | nada externo                            | Entidades, objetos de valor, regras, erros de domínio                        |
 | Infrastructure | `infrastructure/` | domain, application (implementa portas) | Repositórios Prisma, adaptadores de LLM (Ollama, Gemini, Groq), bcrypt, jose |
 
-As regras são verificadas por lint com `eslint-plugin-boundaries`: um módulo só importa o `index.ts` público de outro módulo, nunca os arquivos internos dele.
+As regras são verificadas por lint (`no-restricted-imports` com um padrão por camada): um módulo só importa o `index.ts` público de outro módulo, nunca os arquivos internos dele. O `eslint-plugin-boundaries` foi avaliado na Fase 2, mas a API dele mudou na v7 e uma regra nativa resolve o caso sem dependência extra.
 
 ## 4. Estrutura de pastas
 
 Mudanças em relação à referência do prompt, com justificativa:
+
 1. **npm workspaces** com `shared/`, para contratos únicos (ADR-003).
 2. As camadas ficam **dentro de cada módulo**, não em pastas globais. Isso mantém alta coesão e permite extrair um módulo no futuro.
 3. No frontend, `features/` concentra hooks, componentes e serviços de cada domínio. Pastas globais como `hooks/` e `services/` ficam só para o que é transversal.
@@ -158,36 +159,42 @@ deltask/
 > A lista completa, com os endpoints novos (notificações, histórico, trace, preferências e provedores), está em [`api.md`](api.md). A tabela abaixo é o núcleo.
 
 Formato de erro único (`application/problem+json`, RFC 9457):
+
 ```json
-{ "type": "https://deltask.dev/errors/validation", "title": "Validation failed",
-  "status": 422, "code": "VALIDATION_ERROR", "requestId": "...",
-  "errors": [{ "path": "title", "message": "Required" }] }
+{
+  "type": "https://deltask.dev/errors/validation",
+  "title": "Validation failed",
+  "status": 422,
+  "code": "VALIDATION_ERROR",
+  "requestId": "...",
+  "errors": [{ "path": "title", "message": "Required" }]
+}
 ```
 
-| Método | Rota | Descrição |
-|---|---|---|
-| POST | `/auth/register` | Cadastro → 201 `{ user, accessToken }` + cookie de refresh |
-| POST | `/auth/login` | Login → 200 `{ user, accessToken }` + cookie de refresh |
-| POST | `/auth/refresh` | Rotaciona o refresh → `{ accessToken }` |
-| POST | `/auth/logout` | Revoga o refresh → 204 |
-| GET / PATCH / DELETE | `/users/me` | Perfil (nome, e-mail, timezone). Mudar o e-mail ou excluir a conta exige `currentPassword` |
-| PATCH | `/users/me/password` | Troca de senha |
-| GET | `/calendar` | `?from=&to=` agrupado por dia no fuso do usuário (rota própria, sem colisão com `/tasks/:id`) |
-| GET | `/tasks` | `?status=&priority=&dueFrom=&dueTo=&overdue=&q=&sort=dueDate:asc&page=&pageSize=` |
-| POST | `/tasks` | Criar |
-| GET / PATCH / DELETE | `/tasks/:id` | Consultar, editar, excluir (soft) |
-| PATCH | `/tasks/:id/status` | Mudança de status + `position` (Kanban) |
-| POST | `/tasks/:id/complete` | Atalho para concluir |
-| GET | `/tasks/:id/history` | Histórico |
-| GET | `/dashboard/summary` | Contadores e distribuição |
-| GET | `/dashboard/productivity` | `?range=7d\|30d` |
-| GET | `/dashboard/activity` | Atividade recente |
-| GET / POST | `/assistant/conversations` | Listar e criar |
-| PATCH / DELETE | `/assistant/conversations/:id` | Renomear e excluir |
-| GET | `/assistant/conversations/:id/messages` | Mensagens visíveis (paginadas) |
-| POST | `/assistant/conversations/:id/messages` | Enviar mensagem → `{ message, actions[], pendingAction?, runId, provider }` |
-| POST | `/assistant/pending-actions/:id/confirm` | Confirmar ação destrutiva |
-| POST | `/assistant/pending-actions/:id/reject` | Recusar |
+| Método               | Rota                                     | Descrição                                                                                     |
+| -------------------- | ---------------------------------------- | --------------------------------------------------------------------------------------------- |
+| POST                 | `/auth/register`                         | Cadastro → 201 `{ user, accessToken }` + cookie de refresh                                    |
+| POST                 | `/auth/login`                            | Login → 200 `{ user, accessToken }` + cookie de refresh                                       |
+| POST                 | `/auth/refresh`                          | Rotaciona o refresh → `{ accessToken }`                                                       |
+| POST                 | `/auth/logout`                           | Revoga o refresh → 204                                                                        |
+| GET / PATCH / DELETE | `/users/me`                              | Perfil (nome, e-mail, timezone). Mudar o e-mail ou excluir a conta exige `currentPassword`    |
+| PATCH                | `/users/me/password`                     | Troca de senha                                                                                |
+| GET                  | `/calendar`                              | `?from=&to=` agrupado por dia no fuso do usuário (rota própria, sem colisão com `/tasks/:id`) |
+| GET                  | `/tasks`                                 | `?status=&priority=&dueFrom=&dueTo=&overdue=&q=&sort=dueDate:asc&page=&pageSize=`             |
+| POST                 | `/tasks`                                 | Criar                                                                                         |
+| GET / PATCH / DELETE | `/tasks/:id`                             | Consultar, editar, excluir (soft)                                                             |
+| PATCH                | `/tasks/:id/status`                      | Mudança de status + `position` (Kanban)                                                       |
+| POST                 | `/tasks/:id/complete`                    | Atalho para concluir                                                                          |
+| GET                  | `/tasks/:id/history`                     | Histórico                                                                                     |
+| GET                  | `/dashboard/summary`                     | Contadores e distribuição                                                                     |
+| GET                  | `/dashboard/productivity`                | `?range=7d\|30d`                                                                              |
+| GET                  | `/dashboard/activity`                    | Atividade recente                                                                             |
+| GET / POST           | `/assistant/conversations`               | Listar e criar                                                                                |
+| PATCH / DELETE       | `/assistant/conversations/:id`           | Renomear e excluir                                                                            |
+| GET                  | `/assistant/conversations/:id/messages`  | Mensagens visíveis (paginadas)                                                                |
+| POST                 | `/assistant/conversations/:id/messages`  | Enviar mensagem → `{ message, actions[], pendingAction?, runId, provider }`                   |
+| POST                 | `/assistant/pending-actions/:id/confirm` | Confirmar ação destrutiva                                                                     |
+| POST                 | `/assistant/pending-actions/:id/reject`  | Recusar                                                                                       |
 
 Swagger UI em `/api/docs` (desativado em produção, exceto com flag). Os códigos de status são padronizados: 400, 401, 404 (inclusive para recurso de outro usuário, para não vazar que ele existe), 409, 410 (ação pendente expirada), 422, 429, 502 e 503 (provedor de IA com erro ou indisponível) e 500.
 
@@ -210,17 +217,17 @@ Swagger UI em `/api/docs` (desativado em produção, exceto com flag). Os códig
 
 ## 8. Segurança (resumo; o documento completo é [`security.md`](security.md))
 
-| Ameaça | Controle |
-|---|---|
-| Acesso a dados de outro usuário (BOLA) | `userId` sempre do token; repositórios exigem `userId`; 404 para recurso alheio; testes de isolamento em todos os endpoints e ferramentas |
-| SQL Injection | Prisma com queries parametrizadas; `$queryRaw` só com tagged templates; nunca SQL gerado pelo LLM |
-| XSS | React escapa por padrão; Markdown do chat renderizado com `react-markdown` sem HTML bruto; CSP via helmet |
-| CSRF | Access token em header (não em cookie). O cookie de refresh usa `SameSite=Strict`, path `/api/v1/auth`, e há checagem de `Origin`. Por isso a API é sempre servida **no mesmo site** do frontend (proxy `/api` do Vite em dev; reverse proxy em produção) e o CORS aceita só a origem exata, com `credentials: true` |
-| Força bruta | Rate limit global (300 req/15 min por IP), no login (5 tentativas/15 min por IP+e-mail) e no assistente (10 mensagens/min por usuário) |
-| Segredos | `.env` fora do Git, `.env.example` sem valores, validação no boot. `pino.redact` com caminhos explícitos: `req.headers.authorization`, `req.headers.cookie`, `res.headers["set-cookie"]`, `req.body.password`, `req.body.currentPassword`, `req.body.newPassword`, `*.accessToken`, `*.refreshToken`, `*.apiKey`. Conteúdo do chat e argumentos de ferramentas nunca são logados em nível info |
-| Senhas | bcrypt com custo 12; nunca retornadas nem logadas |
-| Prompt injection | Ver `security.md` §5 e `ai-agents.md` §9 |
-| Dependências | `npm audit` no CI e Dependabot |
+| Ameaça                                 | Controle                                                                                                                                                                                                                                                                                                                                                                                       |
+| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Acesso a dados de outro usuário (BOLA) | `userId` sempre do token; repositórios exigem `userId`; 404 para recurso alheio; testes de isolamento em todos os endpoints e ferramentas                                                                                                                                                                                                                                                      |
+| SQL Injection                          | Prisma com queries parametrizadas; `$queryRaw` só com tagged templates; nunca SQL gerado pelo LLM                                                                                                                                                                                                                                                                                              |
+| XSS                                    | React escapa por padrão; Markdown do chat renderizado com `react-markdown` sem HTML bruto; CSP via helmet                                                                                                                                                                                                                                                                                      |
+| CSRF                                   | Access token em header (não em cookie). O cookie de refresh usa `SameSite=Strict`, path `/api/v1/auth`, e há checagem de `Origin`. Por isso a API é sempre servida **no mesmo site** do frontend (proxy `/api` do Vite em dev; reverse proxy em produção) e o CORS aceita só a origem exata, com `credentials: true`                                                                           |
+| Força bruta                            | Rate limit global (300 req/15 min por IP), no login (5 tentativas/15 min por IP+e-mail) e no assistente (10 mensagens/min por usuário)                                                                                                                                                                                                                                                         |
+| Segredos                               | `.env` fora do Git, `.env.example` sem valores, validação no boot. `pino.redact` com caminhos explícitos: `req.headers.authorization`, `req.headers.cookie`, `res.headers["set-cookie"]`, `req.body.password`, `req.body.currentPassword`, `req.body.newPassword`, `*.accessToken`, `*.refreshToken`, `*.apiKey`. Conteúdo do chat e argumentos de ferramentas nunca são logados em nível info |
+| Senhas                                 | bcrypt com custo 12; nunca retornadas nem logadas                                                                                                                                                                                                                                                                                                                                              |
+| Prompt injection                       | Ver `security.md` §5 e `ai-agents.md` §9                                                                                                                                                                                                                                                                                                                                                       |
+| Dependências                           | `npm audit` no CI e Dependabot                                                                                                                                                                                                                                                                                                                                                                 |
 
 ## 9. Escalabilidade e evolução
 
@@ -234,13 +241,13 @@ Swagger UI em `/api/docs` (desativado em produção, exceto com flag). Os códig
 
 Versões consultadas no npm em 17/12/2026. Antes do scaffold, o Architect confirma compatibilidade.
 
-| Área | Escolha | Observação |
-|---|---|---|
-| Runtime | Node.js 26 LTS | |
-| Linguagem | TypeScript | O TS 7 (compilador nativo) é o `latest`. Se typescript-eslint ou tsx ainda não o suportarem, **fixamos a 6.x** e registramos em ADR |
-| Front | React 19, Vite 8, Tailwind 4 (CSS-first `@theme`), shadcn/ui CLI 4, React Router 8, TanStack Query 5, RHF 7, Zod 4, lucide-react, @dnd-kit/core 6, date-fns 4 + @date-fns/tz | `@dnd-kit/core` está estável mas sem releases recentes. O sucessor ainda é pré-1.0, por isso fica a 6.x |
-| Back | Express 5, Prisma **7.10.x** com `@prisma/adapter-pg`, PostgreSQL 17, jose (JWT), bcrypt, helmet, express-rate-limit, cors, pino, zod-to-openapi, swagger-ui-express | O Prisma 8 ainda é RC; fica fora da v1 (ADR-006) |
-| IA | `@google/genai` (Gemini); `fetch` nativo para Ollama (`/api/chat`) e Groq (endpoint compatível com OpenAI) | Provedor e modelo por env (ADR-009). Sem SDK pago |
-| Jobs | `setInterval` + `pg_try_advisory_lock` | Sem Redis na v1 (ADR-010) |
-| Testes | Vitest 5, Supertest, Testing Library, MSW, Postgres real via Docker para integração | |
-| Qualidade | ESLint 10 (flat config), Prettier, eslint-plugin-boundaries, Husky + lint-staged, GitHub Actions | |
+| Área      | Escolha                                                                                                                                                                      | Observação                                                                                                                          |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Runtime   | Node.js 26 LTS                                                                                                                                                               |                                                                                                                                     |
+| Linguagem | TypeScript                                                                                                                                                                   | O TS 7 (compilador nativo) é o `latest`. Se typescript-eslint ou tsx ainda não o suportarem, **fixamos a 6.x** e registramos em ADR |
+| Front     | React 19, Vite 8, Tailwind 4 (CSS-first `@theme`), shadcn/ui CLI 4, React Router 8, TanStack Query 5, RHF 7, Zod 4, lucide-react, @dnd-kit/core 6, date-fns 4 + @date-fns/tz | `@dnd-kit/core` está estável mas sem releases recentes. O sucessor ainda é pré-1.0, por isso fica a 6.x                             |
+| Back      | Express 5, Prisma **7.10.x** com `@prisma/adapter-pg`, PostgreSQL 17, jose (JWT), bcrypt, helmet, express-rate-limit, cors, pino, zod-to-openapi, swagger-ui-express         | O Prisma 8 ainda é RC; fica fora da v1 (ADR-006)                                                                                    |
+| IA        | `@google/genai` (Gemini); `fetch` nativo para Ollama (`/api/chat`) e Groq (endpoint compatível com OpenAI)                                                                   | Provedor e modelo por env (ADR-009). Sem SDK pago                                                                                   |
+| Jobs      | `setInterval` + `pg_try_advisory_lock`                                                                                                                                       | Sem Redis na v1 (ADR-010)                                                                                                           |
+| Testes    | Vitest 5, Supertest, Testing Library, MSW, Postgres real via Docker para integração                                                                                          |                                                                                                                                     |
+| Qualidade | ESLint 10 (flat config), Prettier, Husky + lint-staged, GitHub Actions                                                                                                       |                                                                                                                                     |

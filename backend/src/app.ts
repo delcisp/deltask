@@ -1,0 +1,113 @@
+import cookieParser from 'cookie-parser';
+import cors from 'cors';
+import express, { type Express } from 'express';
+import helmet from 'helmet';
+import { pinoHttp } from 'pino-http';
+import type { Logger } from 'pino';
+import swaggerUi from 'swagger-ui-express';
+import { buildOpenApiDocument } from './docs/openapi.js';
+import { createAuthenticate } from './middleware/authenticate.js';
+import { createErrorHandler, notFoundHandler } from './middleware/errorHandler.js';
+import { requireSameOrigin } from './middleware/originCheck.js';
+import { createRateLimiters, type RateLimitConfig } from './middleware/rateLimit.js';
+import { requestId } from './middleware/requestId.js';
+import type { AccessTokenService } from './infrastructure/security/TokenService.js';
+import {
+  createAuthRouter,
+  setRefreshCookie,
+  type AuthService,
+  type SessionService,
+} from './modules/auth/index.js';
+import { createUsersRouter, type UserService } from './modules/users/index.js';
+
+export type AppDeps = {
+  logger: Logger;
+  webOrigin: string;
+  trustProxy: number;
+  secureCookies: boolean;
+  enableSwagger: boolean;
+  rateLimits: RateLimitConfig;
+  accessTokens: AccessTokenService;
+  authService: AuthService;
+  sessionService: SessionService;
+  userService: UserService;
+};
+
+/** Monta o Express a partir das dependências. Os testes injetam as suas. */
+export function createApp(deps: AppDeps): Express {
+  const app = express();
+  app.disable('x-powered-by');
+  app.set('trust proxy', deps.trustProxy);
+
+  const limiters = createRateLimiters(deps.rateLimits);
+  const authenticate = createAuthenticate(deps.accessTokens);
+  const cookies = { secure: deps.secureCookies };
+
+  app.use(requestId);
+  app.use(
+    pinoHttp({
+      logger: deps.logger,
+      genReqId: (req) => (req as express.Request).requestId ?? 'unknown',
+      autoLogging: { ignore: (req) => req.url === '/api/v1/health' },
+    }),
+  );
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        directives: {
+          defaultSrc: ["'self'"],
+          imgSrc: ["'self'", 'data:'],
+          frameAncestors: ["'none'"],
+        },
+      },
+    }),
+  );
+  app.use(cors({ origin: deps.webOrigin, credentials: true }));
+  app.use(limiters.global);
+  app.use(express.json({ limit: '100kb' }));
+  app.use(cookieParser());
+
+  app.get('/api/v1/health', (_req, res) => {
+    res.json({ status: 'ok' });
+  });
+
+  app.use(
+    '/api/v1/auth',
+    createAuthRouter({
+      auth: deps.authService,
+      cookies,
+      limiters,
+      sameOrigin: requireSameOrigin(deps.webOrigin),
+    }),
+  );
+  app.use(
+    '/api/v1/users',
+    authenticate,
+    createUsersRouter({
+      users: deps.userService,
+      reopenSession: async (userId, res) => {
+        const session = await deps.sessionService.open(userId);
+        setRefreshCookie(res, session.refreshToken, session.refreshExpiresAt, cookies);
+        return session.accessToken;
+      },
+    }),
+  );
+
+  if (deps.enableSwagger) {
+    const document = buildOpenApiDocument();
+    app.get('/api/docs.json', (_req, res) => {
+      res.json(document);
+    });
+    // O Swagger UI precisa de scripts inline, então a CSP é relaxada só nesta rota.
+    app.use(
+      '/api/docs',
+      helmet({ contentSecurityPolicy: false }),
+      swaggerUi.serve,
+      swaggerUi.setup(document),
+    );
+  }
+
+  app.use(notFoundHandler);
+  app.use(createErrorHandler(deps.logger));
+  return app;
+}
