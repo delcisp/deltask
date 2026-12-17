@@ -19,6 +19,11 @@ const DEADLINE = deadlineSql('t', 'u');
 export class PrismaNotificationRepository implements NotificationRepository {
   constructor(private readonly db: Database) {}
 
+  async purgeRead(before: Date): Promise<number> {
+    const { count } = await this.db.notification.deleteMany({ where: { readAt: { lt: before } } });
+    return count;
+  }
+
   async create(data: NewNotification): Promise<void> {
     await this.db.notification.createMany({ data: [data], skipDuplicates: true });
   }

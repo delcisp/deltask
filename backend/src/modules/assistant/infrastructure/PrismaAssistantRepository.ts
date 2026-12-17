@@ -384,4 +384,18 @@ export class PrismaAssistantRepository implements AssistantRepository {
       tokens: (agg._sum.inputTokens ?? 0) + (agg._sum.outputTokens ?? 0),
     };
   }
+
+  purgeBefore(before: Date) {
+    return this.db.$transaction(async (tx) => {
+      const pending = await tx.pendingAction.deleteMany({ where: { createdAt: { lt: before } } });
+      // Passos sem execução (ou de execuções antigas) e as execuções; os passos de uma execução
+      // também cairiam em cascata, mas a contagem fica mais clara assim.
+      const steps = await tx.agentLog.deleteMany({ where: { createdAt: { lt: before } } });
+      const runs = await tx.agentRun.deleteMany({
+        where: { startedAt: { lt: before }, status: { not: 'RUNNING' } },
+      });
+      const usage = await tx.llmUsage.deleteMany({ where: { createdAt: { lt: before } } });
+      return { runs: runs.count, steps: steps.count, usage: usage.count, pending: pending.count };
+    });
+  }
 }

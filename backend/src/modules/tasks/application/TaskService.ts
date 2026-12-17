@@ -202,6 +202,11 @@ export class TaskService {
     }));
   }
 
+  /** Retenção (database.md §6): a lixeira guarda as tarefas excluídas por `days` dias. */
+  purgeDeleted(days: number): Promise<number> {
+    return this.tasks.purgeDeleted(new Date(this.clock.now().getTime() - days * 86_400_000));
+  }
+
   /** Tarefas agrupadas pelo dia de vencimento no fuso do usuário. */
   async calendar(userId: string, query: CalendarQuery): Promise<CalendarResponse> {
     const timeZone = await this.timeZoneOf(userId);

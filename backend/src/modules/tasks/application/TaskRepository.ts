@@ -113,4 +113,6 @@ export interface TaskRepository {
   ): Promise<TaskRecord[]>;
   history(userId: string, taskId: string): Promise<HistoryEntryRecord[]>;
   listByDue(userId: string, due: DueRange): Promise<TaskRecord[]>;
+  /** Apaga de vez as tarefas excluídas antes de `before` (o histórico vai junto). */
+  purgeDeleted(before: Date): Promise<number>;
 }

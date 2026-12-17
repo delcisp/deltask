@@ -43,15 +43,16 @@ const relaxedLimits: RateLimitConfig = {
   register: { windowMs: 60_000, limit: 1_000 },
 };
 
-export function buildTestApp(
-  options: {
-    clock?: Clock;
-    rateLimits?: RateLimitConfig;
-    ai?: ContainerOverrides['ai'];
-    assistantRateLimit?: ContainerOverrides['assistantRateLimit'];
-    env?: Record<string, string>;
-  } = {},
-): Express {
+type TestAppOptions = {
+  clock?: Clock;
+  rateLimits?: RateLimitConfig;
+  ai?: ContainerOverrides['ai'];
+  assistantRateLimit?: ContainerOverrides['assistantRateLimit'];
+  env?: Record<string, string>;
+};
+
+/** Container completo sobre o banco de teste (para testar jobs, além das rotas). */
+export function buildTestContainer(options: TestAppOptions = {}) {
   const env = loadEnv({
     ...process.env,
     NODE_ENV: 'test',
@@ -61,7 +62,7 @@ export function buildTestApp(
     JWT_SECRET: 'test-secret-with-at-least-thirty-two-characters!!',
     ...options.env,
   });
-  const { appDeps } = buildContainer(env, {
+  return buildContainer(env, {
     db: testDb(),
     hasher: new BcryptPasswordHasher(4),
     ...(options.clock && { clock: options.clock }),
@@ -71,7 +72,10 @@ export function buildTestApp(
     assistantRateLimit: options.assistantRateLimit ?? { windowMs: 60_000, limit: 1_000 },
     sleep: async () => {},
   });
-  return createApp(appDeps);
+}
+
+export function buildTestApp(options: TestAppOptions = {}): Express {
+  return createApp(buildTestContainer(options).appDeps);
 }
 
 export const validUser = {

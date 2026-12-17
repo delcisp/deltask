@@ -141,6 +141,11 @@ export class PrismaTaskRepository implements TaskRepository {
     }));
   }
 
+  async purgeDeleted(before: Date): Promise<number> {
+    const { count } = await this.db.task.deleteMany({ where: { deletedAt: { lt: before } } });
+    return count;
+  }
+
   listByDue(userId: string, due: DueRange): Promise<TaskRecord[]> {
     return this.db.task.findMany({
       where: { userId, deletedAt: null, ...dueWhere(due) },

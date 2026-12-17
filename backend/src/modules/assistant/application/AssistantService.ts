@@ -587,6 +587,11 @@ export class AssistantService {
     return conversation;
   }
 
+  /** Retenção do trace, do uso de LLM e das ações pendentes (database.md §6). */
+  purgeHistory(days: number) {
+    return this.deps.repo.purgeBefore(new Date(this.deps.clock.now().getTime() - days * DAY_MS));
+  }
+
   private dayAgo(): Date {
     return new Date(this.deps.clock.now().getTime() - DAY_MS);
   }
