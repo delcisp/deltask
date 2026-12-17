@@ -10,7 +10,8 @@ import { JoseAccessTokenService } from './infrastructure/security/TokenService.j
 import { createLogger } from './shared/logger.js';
 import { systemClock, type Clock } from './shared/clock.js';
 import { AuthService, PrismaRefreshTokenRepository, SessionService } from './modules/auth/index.js';
-import { PrismaUserRepository, UserService } from './modules/users/index.js';
+import { PrismaTaskRepository, TaskService } from './modules/tasks/index.js';
+import { DEFAULT_TIMEZONE, PrismaUserRepository, UserService } from './modules/users/index.js';
 
 export type ContainerOverrides = Partial<{
   db: Database;
@@ -42,6 +43,10 @@ export function buildContainer(env: Env, overrides: ContainerOverrides = {}) {
   );
   const authService = new AuthService(userRepository, hasher, sessionService);
   const userService = new UserService(userRepository, hasher, sessionService);
+  const taskService = new TaskService(new PrismaTaskRepository(db), clock, async (userId) => {
+    const user = await userRepository.findById(userId);
+    return user?.timezone ?? DEFAULT_TIMEZONE;
+  });
 
   const appDeps: AppDeps = {
     logger,
@@ -54,6 +59,7 @@ export function buildContainer(env: Env, overrides: ContainerOverrides = {}) {
     authService,
     sessionService,
     userService,
+    taskService,
   };
 
   return { db, logger, appDeps };

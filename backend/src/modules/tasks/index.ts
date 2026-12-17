@@ -1,0 +1,12 @@
+// API pública do módulo tasks. Outros módulos só importam daqui.
+export type { TaskRecord } from './domain/Task.js';
+export { isOverdue, toTaskDto, OPEN_STATUSES } from './domain/Task.js';
+export { InvalidStatusTransitionError } from './domain/errors.js';
+export type { TaskRepository } from './application/TaskRepository.js';
+export {
+  TaskService,
+  type MutationOptions,
+  type TimeZoneLookup,
+} from './application/TaskService.js';
+export { PrismaTaskRepository, overdueWhere } from './infrastructure/PrismaTaskRepository.js';
+export { createTasksRouter } from './http/tasks.routes.js';

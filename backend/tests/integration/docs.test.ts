@@ -7,7 +7,13 @@ describe('Infra HTTP', () => {
     const res = await request(buildTestApp()).get('/api/docs.json').expect(200);
     expect(res.body.openapi).toBe('3.1.0');
     expect(Object.keys(res.body.paths)).toEqual(
-      expect.arrayContaining(['/api/v1/auth/register', '/api/v1/users/me']),
+      expect.arrayContaining([
+        '/api/v1/auth/register',
+        '/api/v1/users/me',
+        '/api/v1/tasks',
+        '/api/v1/tasks/{id}/status',
+        '/api/v1/calendar',
+      ]),
     );
   });
 

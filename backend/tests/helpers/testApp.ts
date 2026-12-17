@@ -20,6 +20,9 @@ export class FakeClock implements Clock {
   advance(ms: number): void {
     this.current += ms;
   }
+  set(date: Date | string): void {
+    this.current = new Date(date).getTime();
+  }
 }
 
 let sharedDb: Database | undefined;
