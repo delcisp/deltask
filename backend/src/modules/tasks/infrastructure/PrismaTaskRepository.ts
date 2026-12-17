@@ -102,6 +102,12 @@ export class PrismaTaskRepository implements TaskRepository {
       if (!change) return current;
       const updated = await tx.task.update({ where: { id }, data: change.data });
       if (change.history) await writeHistory(tx, userId, id, change.history);
+      if (change.notification) {
+        await tx.notification.createMany({
+          data: [{ userId, taskId: id, ...change.notification }],
+          skipDuplicates: true,
+        });
+      }
       return updated;
     });
   }
@@ -226,4 +232,18 @@ function orderBy(sort: TaskSort): Prisma.TaskOrderByWithRelationInput[] {
 
 function isUniqueViolation(error: unknown): boolean {
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
+}
+
+/**
+ * Prazo efetivo em SQL (RF-TASK-07, ADR-008): o instante, para tarefas com hora; a meia-noite
+ * do dia seguinte no fuso do usuário, para tarefas de dia inteiro. Recebe os aliases da
+ * tabela "Task" e da tabela "User" na consulta.
+ */
+export function deadlineSql(task: string, user: string): Prisma.Sql {
+  const t = Prisma.raw(`"${task}"`);
+  const u = Prisma.raw(`"${user}"`);
+  return Prisma.sql`
+    CASE WHEN ${t}."dueHasTime" THEN ${t}."dueDate"
+         ELSE ((${t}."dueDate" AT TIME ZONE 'UTC')::date + 1)::timestamp AT TIME ZONE ${u}."timezone"
+    END`;
 }

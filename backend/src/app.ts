@@ -19,6 +19,12 @@ import {
   type AuthService,
   type SessionService,
 } from './modules/auth/index.js';
+import { createDashboardRouter, type AnalyticsService } from './modules/analytics/index.js';
+import { createHistoryRouter, type HistoryService } from './modules/history/index.js';
+import {
+  createNotificationsRouter,
+  type NotificationService,
+} from './modules/notifications/index.js';
 import { createTasksRouter, type TaskService } from './modules/tasks/index.js';
 import { createUsersRouter, type UserService } from './modules/users/index.js';
 
@@ -34,6 +40,9 @@ export type AppDeps = {
   sessionService: SessionService;
   userService: UserService;
   taskService: TaskService;
+  analyticsService: AnalyticsService;
+  notificationService: NotificationService;
+  historyService: HistoryService;
 };
 
 /** Monta o Express a partir das dependências. Os testes injetam as suas. */
@@ -98,6 +107,17 @@ export function createApp(deps: AppDeps): Express {
   );
 
   app.use('/api/v1', createTasksRouter({ tasks: deps.taskService, authenticate }));
+  app.use(
+    '/api/v1/dashboard',
+    authenticate,
+    createDashboardRouter({ analytics: deps.analyticsService }),
+  );
+  app.use(
+    '/api/v1/notifications',
+    authenticate,
+    createNotificationsRouter({ notifications: deps.notificationService }),
+  );
+  app.use('/api/v1/history', authenticate, createHistoryRouter({ history: deps.historyService }));
 
   if (deps.enableSwagger) {
     const document = buildOpenApiDocument();

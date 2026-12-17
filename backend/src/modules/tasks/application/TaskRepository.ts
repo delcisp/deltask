@@ -34,8 +34,15 @@ export type HistoryEntryRecord = HistoryEntryData & {
   createdAt: Date;
 };
 
+/** Notificação gerada pelo próprio caso de uso, na mesma transação (ADR-010). */
+export type TaskEventNotification = { type: 'COMPLETED'; title: string; dedupeKey: string };
+
 /** O que uma mutação grava. `null` significa "nada mudou": nenhuma escrita acontece. */
-export type TaskChange = { data: TaskUpdateData; history: HistoryEntryData | null } | null;
+export type TaskChange = {
+  data: TaskUpdateData;
+  history: HistoryEntryData | null;
+  notification?: TaskEventNotification;
+} | null;
 
 export type MutationContext = {
   /** Próxima posição livre no fim de uma coluna do Kanban (dentro da mesma transação). */

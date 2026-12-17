@@ -3,10 +3,16 @@ export type { TaskRecord } from './domain/Task.js';
 export { isOverdue, toTaskDto, OPEN_STATUSES } from './domain/Task.js';
 export { InvalidStatusTransitionError } from './domain/errors.js';
 export type { TaskRepository } from './application/TaskRepository.js';
+export type { DueRange } from './application/TaskRepository.js';
 export {
   TaskService,
+  dueRange,
   type MutationOptions,
   type TimeZoneLookup,
 } from './application/TaskService.js';
-export { PrismaTaskRepository, overdueWhere } from './infrastructure/PrismaTaskRepository.js';
+export {
+  PrismaTaskRepository,
+  overdueWhere,
+  deadlineSql,
+} from './infrastructure/PrismaTaskRepository.js';
 export { createTasksRouter } from './http/tasks.routes.js';

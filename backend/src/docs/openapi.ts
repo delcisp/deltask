@@ -1,5 +1,14 @@
 import { OpenAPIRegistry, OpenApiGeneratorV31 } from '@asteasolutions/zod-to-openapi';
 import {
+  activityListSchema,
+  dashboardSummarySchema,
+  listNotificationsQuerySchema,
+  listTaskHistoryQuerySchema,
+  notificationPageSchema,
+  productivityQuerySchema,
+  productivitySchema,
+  taskHistoryPageSchema,
+  upcomingSchema,
   authResponseSchema,
   calendarQuerySchema,
   calendarResponseSchema,
@@ -246,6 +255,62 @@ export function buildOpenApiDocument() {
     security: secured,
     request: { query: calendarQuerySchema },
     responses: { 200: json(calendarResponseSchema), 422: problem('Intervalo inválido') },
+  });
+
+  const dashboard = (path: string, summary: string, schema: ZodType, query?: ZodType) =>
+    registry.registerPath({
+      method: 'get',
+      path: `${BASE}/dashboard/${path}`,
+      tags: ['Dashboard'],
+      summary,
+      security: secured,
+      ...(query && { request: { query: query as typeof productivityQuerySchema } }),
+      responses: { 200: json(schema) },
+    });
+  dashboard('summary', 'Totais, atrasadas e prioridades abertas', dashboardSummarySchema);
+  dashboard(
+    'productivity',
+    'Conclusões por dia no fuso do usuário, taxa no prazo e sequência',
+    productivitySchema,
+    productivityQuerySchema,
+  );
+  dashboard('activity', 'Últimos 10 eventos do histórico', activityListSchema);
+  dashboard('upcoming', 'Tarefas abertas que vencem nos próximos 7 dias', upcomingSchema);
+
+  registry.registerPath({
+    method: 'get',
+    path: `${BASE}/notifications`,
+    tags: ['Notifications'],
+    summary: 'Lista as notificações, com o total de não lidas',
+    security: secured,
+    request: { query: listNotificationsQuerySchema },
+    responses: { 200: json(notificationPageSchema) },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${BASE}/notifications/{id}/read`,
+    tags: ['Notifications'],
+    summary: 'Marca como lida (idempotente)',
+    security: secured,
+    request: { params: z.object({ id: z.uuid() }) },
+    responses: { 204: { description: 'Lida' }, 404: problem('Notificação não encontrada') },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${BASE}/notifications/read-all`,
+    tags: ['Notifications'],
+    summary: 'Marca todas como lidas',
+    security: secured,
+    responses: { 204: { description: 'Todas lidas' } },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: `${BASE}/history/tasks`,
+    tags: ['History'],
+    summary: 'Todas as alterações em tarefas do usuário, mais recentes primeiro',
+    security: secured,
+    request: { query: listTaskHistoryQuerySchema },
+    responses: { 200: json(taskHistoryPageSchema), 422: problem('Filtro inválido') },
   });
 
   return new OpenApiGeneratorV31(registry.definitions).generateDocument({
