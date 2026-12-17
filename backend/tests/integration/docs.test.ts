@@ -16,6 +16,9 @@ describe('Infra HTTP', () => {
         '/api/v1/dashboard/summary',
         '/api/v1/notifications',
         '/api/v1/history/tasks',
+        '/api/v1/assistant/conversations/{id}/messages',
+        '/api/v1/assistant/pending-actions/{id}/confirm',
+        '/api/v1/assistant/runs/{id}',
       ]),
     );
   });

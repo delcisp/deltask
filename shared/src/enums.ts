@@ -41,3 +41,57 @@ export type ChangeSource = (typeof ChangeSource)[number];
 
 export const NotificationType = ['DUE_SOON', 'OVERDUE', 'COMPLETED', 'AGENT_ACTION'] as const;
 export type NotificationType = (typeof NotificationType)[number];
+
+/** Agentes e etapas do AI Activity Trace (ai-agents.md §7). */
+export const AgentName = ['ORCHESTRATOR', 'TASK', 'PLANNING', 'PRIORITY', 'USER'] as const;
+export type AgentName = (typeof AgentName)[number];
+
+export const StepType = [
+  'INTENT',
+  'DELEGATION',
+  'TOOL_CALL',
+  'VALIDATION_ERROR',
+  'CONFIRMATION_REQUESTED',
+  'CONFIRMED',
+  'REJECTED',
+  'EXPIRED',
+  'EXECUTION',
+  'PROVIDER_FALLBACK',
+  'QUOTA_EXCEEDED',
+  'RESPONSE',
+  'ERROR',
+] as const;
+export type StepType = (typeof StepType)[number];
+
+export const RunStatus = ['RUNNING', 'COMPLETED', 'AWAITING_CONFIRMATION', 'FAILED'] as const;
+export type RunStatus = (typeof RunStatus)[number];
+
+export const ExecutionStatus = ['SUCCESS', 'FAILED', 'REJECTED', 'PENDING_CONFIRMATION'] as const;
+export type ExecutionStatus = (typeof ExecutionStatus)[number];
+
+export const PendingActionStatus = [
+  'PENDING',
+  'CONFIRMED',
+  'REJECTED',
+  'EXPIRED',
+  'EXECUTED',
+  'FAILED',
+] as const;
+export type PendingActionStatus = (typeof PendingActionStatus)[number];
+
+/** Allowlist fixa das ferramentas do agente (ai-agents.md §4). */
+export const ToolName = [
+  'createTask',
+  'listTasks',
+  'getTaskById',
+  'updateTask',
+  'deleteTask',
+  'completeTask',
+  'getOverdueTasks',
+  'getTaskSummary',
+  'getTasksByPriority',
+  'getTasksByDate',
+  'reorganizeTasks',
+  'createTaskPlan',
+] as const;
+export type ToolName = (typeof ToolName)[number];

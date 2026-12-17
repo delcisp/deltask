@@ -1,0 +1,26 @@
+{
+  "id": "chatcmpl-1",
+  "object": "chat.completion",
+  "model": "openai/gpt-oss-20b",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+          {
+            "id": "call_abc",
+            "type": "function",
+            "function": {
+              "name": "createTask",
+              "arguments": "{\"title\":\"Estudar Node.js\",\"dueDate\":\"2026-12-18\"}"
+            }
+          }
+        ]
+      },
+      "finish_reason": "tool_calls"
+    }
+  ],
+  "usage": { "prompt_tokens": 2100, "completion_tokens": 35, "total_tokens": 2135 }
+}

@@ -3,6 +3,8 @@
 > Fase 1. Status: **proposta, aguardando aprovação**. Responsáveis: AI & Agent Engineer, com revisão de Security e Architect.
 > Provedores, cotas e hardware estão em [`ai-providers.md`](ai-providers.md).
 
+> **Fase 4:** implementado em `backend/src/modules/assistant`. Os ajustes em relação a este plano estão no [ADR-014](decisions/ADR-014-ajustes-da-fase-4.md).
+
 ## 1. Princípios
 
 1. **O LLM decide; o backend executa.** O modelo só escolhe ferramentas e preenche argumentos. Validação, autorização e regra de negócio ficam nos casos de uso do módulo `tasks`, os mesmos usados pela API REST.

@@ -15,5 +15,6 @@
 | [011](ADR-011-activity-trace-factual.md)        | Activity Trace baseado em fatos            | Proposto            |
 | [012](ADR-012-typescript-6.md)                  | TypeScript 6.0 em vez de 7.0 na v1         | Aceito              |
 | [013](ADR-013-node-22.md)                       | Node.js 22.22+ como versão mínima          | Aceito              |
+| [014](ADR-014-ajustes-da-fase-4.md)             | Ajustes de implementação do assistente     | Aceito              |
 
 Formato: Contexto → Alternativas → Decisão → Consequências. Um ADR aceito não é editado; mudanças geram um ADR novo que o substitui.

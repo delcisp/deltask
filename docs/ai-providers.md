@@ -3,6 +3,8 @@
 > Fase 1. Status: **proposta, aguardando aprovação**. Responsáveis: AI & Agent Engineer, com revisão de Security e Architect.
 > Pesquisa feita em 17/12/2026. Os planos gratuitos mudam sem aviso: **os números abaixo são referência, não garantia**. A fonte de verdade é o painel de cada provedor (links na §5).
 
+> **Fase 4:** adaptadores em `backend/src/modules/assistant/infrastructure/providers`. Variáveis finais em `backend/.env.example`. Avaliação de modelos: `npm run eval -w backend -- --provider=ollama` (ver README). Ajustes no [ADR-014](decisions/ADR-014-ajustes-da-fase-4.md).
+
 ## 1. Decisão em uma frase
 
 O Deltask roda **inteiro e de graça com Ollama na sua máquina**. Gemini (chave gratuita do Google AI Studio) é a opção de nuvem recomendada quando você quiser respostas melhores ou não tiver hardware. Groq fica como alternativa opcional. Nenhuma funcionalidade depende de API paga, e a OpenAI e a Anthropic não fazem parte do produto.

@@ -7,3 +7,4 @@ export * from './schemas/task.js';
 export * from './schemas/dashboard.js';
 export * from './schemas/notification.js';
 export * from './schemas/history.js';
+export * from './schemas/assistant.js';

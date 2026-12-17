@@ -18,6 +18,19 @@ import {
   PrismaNotificationRepository,
 } from './modules/notifications/index.js';
 import { PrismaTaskRepository, TaskService } from './modules/tasks/index.js';
+import {
+  AssistantService,
+  CircuitBreaker,
+  PrismaAssistantRepository,
+  ProviderRegistry,
+  QuotaGuard,
+  ToolRegistry,
+  buildProviders,
+  createToolDefinitions,
+  type AssistantRateLimit,
+  type LlmProvider,
+} from './modules/assistant/index.js';
+import type { AiProviderId } from '@deltask/shared';
 import { DEFAULT_TIMEZONE, PrismaUserRepository, UserService } from './modules/users/index.js';
 
 export type ContainerOverrides = Partial<{
@@ -25,6 +38,14 @@ export type ContainerOverrides = Partial<{
   clock: Clock;
   hasher: PasswordHasher;
   rateLimits: RateLimitConfig;
+  /** Provedores de IA no lugar dos reais (testes usam o FakeLlmProvider). */
+  ai: {
+    providers: Map<AiProviderId, LlmProvider>;
+    defaultId?: AiProviderId;
+    fallbackId?: AiProviderId;
+  };
+  assistantRateLimit: AssistantRateLimit;
+  sleep: (ms: number, signal: AbortSignal) => Promise<void>;
 }>;
 
 /** Composition root (ADR-002): o único lugar que conhece as implementações concretas. */
@@ -66,6 +87,45 @@ export function buildContainer(env: Env, overrides: ContainerOverrides = {}) {
   const notificationService = new NotificationService(notificationRepository, clock);
   const notificationScheduler = new NotificationScheduler(notificationRepository, clock, logger);
 
+  const assistantRepository = new PrismaAssistantRepository(db);
+  const ai = overrides.ai ?? buildProviders(env);
+  const quota = new QuotaGuard(
+    assistantRepository,
+    {
+      GEMINI: { rpm: env.AI_GEMINI_RPM, rpd: env.AI_GEMINI_RPD },
+      GROQ: { rpm: env.AI_GROQ_RPM, rpd: env.AI_GROQ_RPD, tpm: env.AI_GROQ_TPM },
+    },
+    clock,
+  );
+  const breaker = new CircuitBreaker(clock);
+  const assistantService = new AssistantService({
+    repo: assistantRepository,
+    registry: new ProviderRegistry(
+      ai.providers,
+      { defaultId: ai.defaultId, fallbackId: ai.fallbackId },
+      breaker,
+      quota,
+      clock,
+    ),
+    quota,
+    breaker,
+    tools: new ToolRegistry(
+      createToolDefinitions({ tasks: taskService, analytics: analyticsService }),
+    ),
+    tasks: taskService,
+    clock,
+    logger,
+    userSettings: async (userId) => {
+      const user = await userRepository.findById(userId);
+      return { timezone: user?.timezone ?? DEFAULT_TIMEZONE, aiProvider: user?.aiProvider ?? null };
+    },
+    config: {
+      userMessagesPerDay: env.AI_USER_MESSAGES_PER_DAY,
+      toolStrategy: env.AI_TOOL_STRATEGY,
+    },
+    sleep: overrides.sleep,
+  });
+
   const appDeps: AppDeps = {
     logger,
     webOrigin: env.WEB_ORIGIN,
@@ -81,6 +141,8 @@ export function buildContainer(env: Env, overrides: ContainerOverrides = {}) {
     analyticsService,
     notificationService,
     historyService,
+    assistantService,
+    assistantRateLimit: overrides.assistantRateLimit ?? { windowMs: 60_000, limit: 10 },
   };
 
   return { db, logger, appDeps, notificationScheduler };

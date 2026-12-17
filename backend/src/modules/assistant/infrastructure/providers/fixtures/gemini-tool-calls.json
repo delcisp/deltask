@@ -1,0 +1,19 @@
+{
+  "candidates": [
+    {
+      "content": {
+        "role": "model",
+        "parts": [
+          { "text": "pensando sobre o pedido", "thought": true },
+          {
+            "functionCall": { "name": "listTasks", "args": { "query": "React" } },
+            "thoughtSignature": "c2lnbmF0dXJhLTE="
+          },
+          { "functionCall": { "name": "getOverdueTasks", "args": {} } }
+        ]
+      },
+      "finishReason": "STOP"
+    }
+  ],
+  "usageMetadata": { "promptTokenCount": 2400, "candidatesTokenCount": 30, "totalTokenCount": 2430 }
+}

@@ -25,3 +25,13 @@ export class IdempotencyKeyReusedError extends ConflictError {
     super('IDEMPOTENCY_KEY_REUSED', 'Esta Idempotency-Key já criou uma tarefa que foi excluída');
   }
 }
+
+/** A tarefa mudou desde a prévia mostrada ao usuário (confirmação do assistente). */
+export class TaskChangedError extends ConflictError {
+  constructor() {
+    super(
+      'TASK_CHANGED',
+      'Uma das tarefas foi alterada depois da prévia. Peça de novo ao assistente.',
+    );
+  }
+}
