@@ -35,6 +35,14 @@ export class PrismaRefreshTokenRepository implements RefreshTokenRepository {
     });
   }
 
+  async isFamilyRevoked(familyId: string): Promise<boolean> {
+    const revoked = await this.db.refreshToken.findFirst({
+      where: { familyId, revokedAt: { not: null } },
+      select: { id: true },
+    });
+    return revoked !== null;
+  }
+
   async revokeAllForUser(userId: string, at: Date): Promise<void> {
     await this.db.refreshToken.updateMany({
       where: { userId, revokedAt: null },

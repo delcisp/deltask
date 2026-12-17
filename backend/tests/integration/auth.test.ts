@@ -105,6 +105,7 @@ describe('Auth', () => {
         rateLimits: {
           global: { windowMs: 60_000, limit: 1000 },
           login: { windowMs: 60_000, limit: 5 },
+          loginPerIp: { windowMs: 60_000, limit: 1000 },
           register: { windowMs: 60_000, limit: 1000 },
         },
       });
@@ -121,6 +122,27 @@ describe('Auth', () => {
         .expect(429);
       expect(res.body.code).toBe('RATE_LIMITED');
     });
+  });
+
+  it('limita falhas de login por IP mesmo trocando o e-mail', async () => {
+    const app = buildTestApp({
+      rateLimits: {
+        global: { windowMs: 60_000, limit: 1000 },
+        login: { windowMs: 60_000, limit: 1000 },
+        loginPerIp: { windowMs: 60_000, limit: 3 },
+        register: { windowMs: 60_000, limit: 1000 },
+      },
+    });
+    for (let i = 0; i < 3; i++) {
+      await request(app)
+        .post('/api/v1/auth/login')
+        .send({ email: `alvo${i}@example.com`, password: 'qualquer1' })
+        .expect(401);
+    }
+    await request(app)
+      .post('/api/v1/auth/login')
+      .send({ email: 'alvo9@example.com', password: 'qualquer1' })
+      .expect(429);
   });
 
   describe('POST /auth/refresh e /auth/logout', () => {
@@ -168,6 +190,19 @@ describe('Auth', () => {
         .set('Origin', 'https://site-malicioso.example')
         .expect(403);
       expect(res.body.code).toBe('INVALID_ORIGIN');
+    });
+
+    it('refresh e logout simultâneos não deixam sessão viva', async () => {
+      const app = buildTestApp();
+      const { refreshCookie } = await registerUser(app);
+      const [refreshed] = await Promise.all([
+        request(app).post('/api/v1/auth/refresh').set('Cookie', refreshCookie),
+        request(app).post('/api/v1/auth/logout').set('Cookie', refreshCookie),
+      ]);
+      if (refreshed.status === 200) {
+        const next = extractRefreshCookie(refreshed.headers['set-cookie']);
+        await request(app).post('/api/v1/auth/refresh').set('Cookie', next).expect(401);
+      }
     });
 
     it('logout invalida o refresh', async () => {

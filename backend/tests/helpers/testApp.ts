@@ -36,6 +36,7 @@ export async function resetDb(): Promise<void> {
 const relaxedLimits: RateLimitConfig = {
   global: { windowMs: 60_000, limit: 10_000 },
   login: { windowMs: 60_000, limit: 1_000 },
+  loginPerIp: { windowMs: 60_000, limit: 1_000 },
   register: { windowMs: 60_000, limit: 1_000 },
 };
 

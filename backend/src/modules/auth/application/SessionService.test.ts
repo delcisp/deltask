@@ -33,6 +33,9 @@ class InMemoryRefreshTokens implements RefreshTokenRepository {
       .filter((r) => r.familyId === familyId && !r.revokedAt)
       .forEach((r) => (r.revokedAt = at));
   }
+  async isFamilyRevoked(familyId: string) {
+    return this.records.some((r) => r.familyId === familyId && r.revokedAt !== null);
+  }
   async revokeAllForUser(userId: string, at: Date) {
     this.records
       .filter((r) => r.userId === userId && !r.revokedAt)
@@ -102,6 +105,20 @@ describe('SessionService', () => {
     now += 31 * 24 * 60 * 60 * 1000;
     await expect(service.rotate(first.refreshToken)).rejects.toMatchObject({ status: 401 });
     await expect(service.rotate('desconhecido')).rejects.toMatchObject({ status: 401 });
+  });
+
+  it('não deixa a rotação ressuscitar uma família revogada no meio do caminho', async () => {
+    const first = await service.open('user-1');
+    const originalCreate = repo.create.bind(repo);
+    repo.create = async (data) => {
+      // Simula um logout que chega entre a leitura do token e a criação do sucessor.
+      await repo.revokeFamily(data.familyId, new Date(now));
+      return originalCreate(data);
+    };
+    await expect(service.rotate(first.refreshToken)).rejects.toMatchObject({
+      code: 'INVALID_REFRESH_TOKEN',
+    });
+    expect(repo.records.every((r) => r.revokedAt !== null)).toBe(true);
   });
 
   it('logout revoga a família do token apresentado', async () => {

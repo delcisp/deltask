@@ -13,9 +13,11 @@ type UsersRouterDeps = {
   users: UserService;
   /** Abre uma sessão nova depois da troca de senha (as antigas são revogadas). */
   reopenSession: (userId: string, res: Response) => Promise<string>;
+  /** Limpa o cookie de sessão depois de excluir a conta. */
+  endSession: (res: Response) => void;
 };
 
-export function createUsersRouter({ users, reopenSession }: UsersRouterDeps): Router {
+export function createUsersRouter({ users, reopenSession, endSession }: UsersRouterDeps): Router {
   const router = Router();
 
   router.get('/me', async (req, res) => {
@@ -39,6 +41,7 @@ export function createUsersRouter({ users, reopenSession }: UsersRouterDeps): Ro
 
   router.delete('/me', validateBody(deleteAccountInputSchema), async (req, res) => {
     await users.deleteAccount(requireUserId(req), req.body);
+    endSession(res);
     res.status(204).end();
   });
 

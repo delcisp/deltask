@@ -13,7 +13,7 @@ import {
 type AuthRouterDeps = {
   auth: AuthService;
   cookies: CookieSettings;
-  limiters: { login: RequestHandler; register: RequestHandler };
+  limiters: { login: RequestHandler; loginPerIp: RequestHandler; register: RequestHandler };
   sameOrigin: RequestHandler;
 };
 
@@ -31,11 +31,17 @@ export function createAuthRouter({ auth, cookies, limiters, sameOrigin }: AuthRo
     },
   );
 
-  router.post('/login', limiters.login, validateBody(loginInputSchema), async (req, res) => {
-    const { user, session } = await auth.login(req.body);
-    setRefreshCookie(res, session.refreshToken, session.refreshExpiresAt, cookies);
-    res.json({ user, accessToken: session.accessToken });
-  });
+  router.post(
+    '/login',
+    limiters.loginPerIp,
+    limiters.login,
+    validateBody(loginInputSchema),
+    async (req, res) => {
+      const { user, session } = await auth.login(req.body);
+      setRefreshCookie(res, session.refreshToken, session.refreshExpiresAt, cookies);
+      res.json({ user, accessToken: session.accessToken });
+    },
+  );
 
   router.post('/refresh', sameOrigin, async (req, res) => {
     const token = readRefreshCookie(req);

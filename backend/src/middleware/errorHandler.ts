@@ -73,6 +73,16 @@ function toProblem(error: unknown): Problem {
   if (bodyParserType === 'entity.too.large') {
     return basic(413, 'PAYLOAD_TOO_LARGE', 'Corpo grande demais', 'Limite de 100 KB');
   }
+  // Outros erros do body-parser/Express (http-errors) com status 4xx público.
+  const httpError = error as { status?: number; expose?: boolean; message?: string } | null;
+  if (httpError?.expose && httpError.status && httpError.status >= 400 && httpError.status < 500) {
+    return basic(
+      httpError.status,
+      'BAD_REQUEST',
+      'Requisição inválida',
+      httpError.message ?? 'Requisição inválida',
+    );
+  }
   return basic(500, 'INTERNAL_ERROR', 'Erro interno', 'Algo deu errado. Tente novamente.');
 }
 

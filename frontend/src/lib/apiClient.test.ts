@@ -57,6 +57,23 @@ describe('apiClient', () => {
     expect(refreshCalls).toBe(1);
   });
 
+  it('erro transitório na renovação (503) não encerra a sessão', async () => {
+    const listener = vi.fn();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) =>
+        url.endsWith('/auth/refresh')
+          ? json(503, { status: 503, code: 'UNAVAILABLE' })
+          : json(401, { status: 401, code: 'INVALID_TOKEN' }),
+      ),
+    );
+    api.setAccessToken('expirado');
+    const unsubscribe = api.onSessionChange(listener);
+    await expect(api.get('/users/me')).rejects.toMatchObject({ status: 503 });
+    expect(listener).not.toHaveBeenCalled();
+    unsubscribe();
+  });
+
   it('se a renovação falhar, propaga o 401 e limpa a sessão', async () => {
     const listener = vi.fn();
     const unsubscribe = api.onSessionChange(listener);

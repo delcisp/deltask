@@ -65,9 +65,18 @@ class ApiClient {
         method: 'POST',
         credentials: 'same-origin',
       });
-      const token = res.ok ? ((await res.json()) as { accessToken: string }).accessToken : null;
-      this.setAccessToken(token);
-      return token;
+      if (res.status === 401 || res.status === 403) {
+        // Sessão realmente inválida: encerra.
+        this.setAccessToken(null);
+        return null;
+      }
+      if (!res.ok) {
+        // Erro transitório (429, 5xx): mantém a sessão e deixa a chamada falhar.
+        throw new ApiError(res.status, await res.json().catch(() => null));
+      }
+      const { accessToken } = (await res.json()) as { accessToken: string };
+      this.setAccessToken(accessToken);
+      return accessToken;
     };
     // Coordena abas diferentes, para não apresentar o mesmo refresh duas vezes.
     if (typeof navigator !== 'undefined' && navigator.locks) {
@@ -84,7 +93,8 @@ class ApiClient {
   ): Promise<T> {
     const headers: Record<string, string> = { Accept: 'application/json' };
     if (body !== undefined) headers['Content-Type'] = 'application/json';
-    if (this.accessToken) headers.Authorization = `Bearer ${this.accessToken}`;
+    const sentToken = this.accessToken;
+    if (sentToken) headers.Authorization = `Bearer ${sentToken}`;
 
     const res = await fetch(`${API_BASE}${path}`, {
       method,
@@ -94,7 +104,11 @@ class ApiClient {
     });
 
     if (res.status === 401 && !retried && !path.startsWith('/auth/')) {
-      const token = await this.refreshSession();
+      // Se outra requisição já renovou o token enquanto esta estava em voo, só repete.
+      const token =
+        this.accessToken && this.accessToken !== sentToken
+          ? this.accessToken
+          : await this.refreshSession();
       if (token) return this.request<T>(method, path, body, true);
     }
 

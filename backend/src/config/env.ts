@@ -6,7 +6,8 @@ const booleanString = z
   .transform((v) => v === 'true');
 
 const envSchema = z.object({
-  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  // Padrão seguro: sem NODE_ENV, o app se comporta como produção (cookie Secure, sem Swagger).
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('production'),
   PORT: z.coerce.number().int().min(1).max(65535).default(3333),
   WEB_ORIGIN: z.url().default('http://localhost:5173'),
   DATABASE_URL: z.string().min(1, 'DATABASE_URL é obrigatória'),
@@ -19,6 +20,11 @@ const envSchema = z.object({
   REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().min(1).max(90).default(30),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
   ENABLE_SWAGGER: booleanString,
+  // Chrome e Firefox aceitam cookie Secure em http://localhost, então só desligue se precisar.
+  COOKIE_SECURE: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((v) => v === 'true'),
   TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(0),
 });
 

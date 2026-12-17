@@ -47,7 +47,7 @@ export function buildContainer(env: Env, overrides: ContainerOverrides = {}) {
     logger,
     webOrigin: env.WEB_ORIGIN,
     trustProxy: env.TRUST_PROXY,
-    secureCookies: env.NODE_ENV === 'production',
+    secureCookies: env.COOKIE_SECURE,
     enableSwagger: env.NODE_ENV !== 'production' || env.ENABLE_SWAGGER,
     rateLimits: overrides.rateLimits ?? defaultRateLimits,
     accessTokens,

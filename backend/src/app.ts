@@ -13,6 +13,7 @@ import { createRateLimiters, type RateLimitConfig } from './middleware/rateLimit
 import { requestId } from './middleware/requestId.js';
 import type { AccessTokenService } from './infrastructure/security/TokenService.js';
 import {
+  clearRefreshCookie,
   createAuthRouter,
   setRefreshCookie,
   type AuthService,
@@ -90,6 +91,7 @@ export function createApp(deps: AppDeps): Express {
         setRefreshCookie(res, session.refreshToken, session.refreshExpiresAt, cookies);
         return session.accessToken;
       },
+      endSession: (res) => clearRefreshCookie(res, cookies),
     }),
   );
 
@@ -98,13 +100,8 @@ export function createApp(deps: AppDeps): Express {
     app.get('/api/docs.json', (_req, res) => {
       res.json(document);
     });
-    // O Swagger UI precisa de scripts inline, então a CSP é relaxada só nesta rota.
-    app.use(
-      '/api/docs',
-      helmet({ contentSecurityPolicy: false }),
-      swaggerUi.serve,
-      swaggerUi.setup(document),
-    );
+    // O Swagger UI carrega scripts próprios (sem inline), então funciona com a CSP global.
+    app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(document));
   }
 
   app.use(notFoundHandler);

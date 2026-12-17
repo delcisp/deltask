@@ -54,6 +54,7 @@ export class SessionService {
     // Se outra requisição rotacionou o mesmo token ao mesmo tempo, markRotated não altera nada
     // e o token emitido aqui fica como irmão na mesma família (equivalente à janela de tolerância).
     await this.tokens.markRotated(record.id, recordId, now);
+    await this.assertFamilyStillValid(record.familyId);
     return session;
   }
 
@@ -75,10 +76,22 @@ export class SessionService {
     if (now.getTime() - rotatedAt.getTime() <= ROTATION_GRACE_MS) {
       // O banco só guarda hashes, então emitimos um irmão na mesma família.
       const { session } = await this.issue(userId, familyId);
+      await this.assertFamilyStillValid(familyId);
       return session;
     }
     await this.tokens.revokeFamily(familyId, now);
     throw new UnauthorizedError('REFRESH_TOKEN_REUSED', 'Sessão encerrada por segurança.');
+  }
+
+  /**
+   * Fecha a corrida entre rotação e revogação: se um logout, troca de senha ou detecção de reuso
+   * revogou a família enquanto o sucessor era criado, o sucessor também é revogado.
+   */
+  private async assertFamilyStillValid(familyId: string): Promise<void> {
+    if (await this.tokens.isFamilyRevoked(familyId)) {
+      await this.tokens.revokeFamily(familyId, this.clock.now());
+      throw new UnauthorizedError('INVALID_REFRESH_TOKEN', 'Sessão expirada. Entre novamente.');
+    }
   }
 
   private async issue(userId: string, familyId: string) {

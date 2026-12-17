@@ -46,13 +46,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const token = await api.refreshSession();
-      if (cancelled) return;
-      if (!token) return clear();
       try {
+        const token = await api.refreshSession();
+        if (cancelled) return;
+        if (!token) return clear();
         const me = await authApi.me();
         if (!cancelled) setUser(me);
       } catch {
+        // API fora do ar ou erro inesperado: mostra o login em vez de carregar para sempre.
         if (!cancelled) clear();
       }
     })();
@@ -61,16 +62,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [clear, setUser]);
 
-  // Se a renovação falhar no meio do uso, volta para o login.
+  // Se a renovação falhar no meio do uso, volta para o login e descarta os dados em cache.
   useEffect(
     () =>
       api.onSessionChange((token) => {
         if (!token) {
           setUserState(null);
           setStatus('anonymous');
+          queryClient.clear();
         }
       }),
-    [],
+    [queryClient],
   );
 
   const value = useMemo<AuthContextValue>(

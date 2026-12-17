@@ -21,4 +21,6 @@ export interface RefreshTokenRepository {
   markRotated(id: string, replacedById: string, at: Date): Promise<boolean>;
   revokeFamily(familyId: string, at: Date): Promise<void>;
   revokeAllForUser(userId: string, at: Date): Promise<void>;
+  /** true se algum token da família foi revogado (logout, troca de senha ou reuso). */
+  isFamilyRevoked(familyId: string): Promise<boolean>;
 }

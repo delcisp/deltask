@@ -20,6 +20,8 @@ Fronteiras: navegador ↔ API (não confiável → validado), API ↔ LLM (a sa�
 - Access JWT HS256 (15 min) em memória no frontend, enviado no header `Authorization`. Verificação com `algorithms: ['HS256']`, `iss` e `aud` fixos. Segredo com pelo menos 32 bytes, validado no boot.
 - Refresh token opaco em cookie `httpOnly; Secure; SameSite=Strict; Path=/api/v1/auth`, guardado como hash SHA-256, rotacionado a cada uso, com detecção de reuso por família (janela de 30 s para abas simultâneas, que gera um irmão na mesma família).
 - Logout e troca de senha revogam os refresh tokens. Trocar e-mail ou excluir a conta exige a senha atual.
+- **Risco aceito:** depois de trocar a senha, os access tokens já emitidos para outras sessões continuam válidos por até 15 minutos (o prazo do JWT). Os refresh tokens são revogados na hora, então essas sessões não se renovam. Fechar essa janela exigiria consultar o banco em toda requisição (`tokenVersion`), o que foi adiado para manter o access token sem estado.
+- Excluir a conta também apaga o cookie de refresh na resposta.
 - Mensagens de erro de login genéricas ("e-mail ou senha inválidos") para não revelar se o e-mail existe. O cadastro com e-mail existente retorna 409 (aceito: é necessário para a UX e o rate limit reduz a enumeração).
 
 ## 3. Autorização e isolamento entre usuários
@@ -31,20 +33,20 @@ Fronteiras: navegador ↔ API (não confiável → validado), API ↔ LLM (a sa�
 
 ## 4. API e aplicação web
 
-| Ameaça              | Controle                                                                                                                                                                                               |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| SQL Injection       | Prisma parametrizado; `$queryRaw` só com tagged templates; nenhum SQL vindo do LLM; lint proíbe `$queryRawUnsafe`                                                                                      |
-| XSS                 | React escapa por padrão; Markdown do chat com `react-markdown` sem `rehype-raw`; CSP pelo helmet (`default-src 'self'`, sem `unsafe-inline` em scripts); fontes locais                                 |
-| CSRF                | O access token vai em header, então as rotas de dados não são vulneráveis. O cookie de refresh usa `SameSite=Strict` e a rota confere o `Origin`. Frontend e API servidos no mesmo site (proxy `/api`) |
-| CORS                | Só a origem exata do frontend, com `credentials: true`                                                                                                                                                 |
-| Força bruta e abuso | `express-rate-limit`: global 300 req/15 min por IP; login 5 falhas/15 min por IP+e-mail; cadastro 10/h por IP; assistente 10 mensagens/min por usuário                                                 |
-| Payloads grandes    | `express.json({ limit: '100kb' })`; mensagem do chat até 2.000 caracteres; descrição até 5.000                                                                                                         |
-| Mass assignment     | Schemas Zod estritos (`.strict()`) por rota; o controller nunca repassa `req.body` direto ao Prisma                                                                                                    |
-| Erros               | Handler global no formato RFC 9457 com `requestId`; stack trace só em desenvolvimento                                                                                                                  |
-| Cabeçalhos          | helmet (HSTS em produção, `X-Content-Type-Options`, `Referrer-Policy`, `frame-ancestors 'none'`)                                                                                                       |
-| Proxy reverso       | `app.set('trust proxy', 1)` atrás de proxy, senão o rate limit por IP vê sempre o mesmo IP                                                                                                             |
-| Imagens no chat     | `react-markdown` com `disallowedElements: ['img']` e CSP `img-src 'self' data:`, para o modelo não vazar dados em URLs de imagem                                                                       |
-| Dependências        | `npm audit --audit-level=high` no CI e Dependabot                                                                                                                                                      |
+| Ameaça              | Controle                                                                                                                                                                                                                           |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| SQL Injection       | Prisma parametrizado; `$queryRaw` só com tagged templates; nenhum SQL vindo do LLM; lint proíbe `$queryRawUnsafe`                                                                                                                  |
+| XSS                 | React escapa por padrão; Markdown do chat com `react-markdown` sem `rehype-raw`; CSP pelo helmet (`default-src 'self'`, sem `unsafe-inline` em scripts); fontes locais                                                             |
+| CSRF                | O access token vai em header, então as rotas de dados não são vulneráveis. O cookie de refresh usa `SameSite=Strict` e a rota confere o `Origin`. Frontend e API servidos no mesmo site (proxy `/api`)                             |
+| CORS                | Só a origem exata do frontend, com `credentials: true`                                                                                                                                                                             |
+| Força bruta e abuso | `express-rate-limit`: global 300 req/15 min por IP; login 5 falhas/15 min por IP+e-mail e 30 falhas/15 min por IP (impede trocar de e-mail para contornar o limite); cadastro 10/h por IP; assistente 10 mensagens/min por usuário |
+| Payloads grandes    | `express.json({ limit: '100kb' })`; mensagem do chat até 2.000 caracteres; descrição até 5.000                                                                                                                                     |
+| Mass assignment     | Schemas Zod estritos (`.strict()`) por rota; o controller nunca repassa `req.body` direto ao Prisma                                                                                                                                |
+| Erros               | Handler global no formato RFC 9457 com `requestId`; stack trace só em desenvolvimento                                                                                                                                              |
+| Cabeçalhos          | helmet (HSTS em produção, `X-Content-Type-Options`, `Referrer-Policy`, `frame-ancestors 'none'`)                                                                                                                                   |
+| Proxy reverso       | `app.set('trust proxy', 1)` atrás de proxy, senão o rate limit por IP vê sempre o mesmo IP                                                                                                                                         |
+| Imagens no chat     | `react-markdown` com `disallowedElements: ['img']` e CSP `img-src 'self' data:`, para o modelo não vazar dados em URLs de imagem                                                                                                   |
+| Dependências        | `npm audit --audit-level=high` no CI e Dependabot                                                                                                                                                                                  |
 
 ## 5. Segurança do agente de IA (OWASP LLM Top 10)
 

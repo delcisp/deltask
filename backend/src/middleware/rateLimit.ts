@@ -4,12 +4,15 @@ import { AppError } from '../shared/errors/AppError.js';
 export type RateLimitConfig = {
   global: { windowMs: number; limit: number };
   login: { windowMs: number; limit: number };
+  /** Teto de falhas de login por IP, contra password spraying com vários e-mails. */
+  loginPerIp: { windowMs: number; limit: number };
   register: { windowMs: number; limit: number };
 };
 
 export const defaultRateLimits: RateLimitConfig = {
   global: { windowMs: 15 * 60_000, limit: 300 },
   login: { windowMs: 15 * 60_000, limit: 5 },
+  loginPerIp: { windowMs: 15 * 60_000, limit: 30 },
   register: { windowMs: 60 * 60_000, limit: 10 },
 };
 
@@ -39,6 +42,7 @@ export function createRateLimiters(config: RateLimitConfig) {
   return {
     global: limiter(config.global),
     register: limiter(config.register),
+    loginPerIp: limiter(config.loginPerIp, { skipSuccessfulRequests: true }),
     /** Conta só falhas, por IP + e-mail (security.md §4). */
     login: limiter(config.login, {
       skipSuccessfulRequests: true,

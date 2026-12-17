@@ -21,23 +21,26 @@ type FieldProps = {
 /** Label + controle + mensagem de erro, com ids e aria ligados automaticamente. */
 export function Field({ label, error, hint, children }: FieldProps) {
   const id = useId();
-  const messageId = `${id}-message`;
-  const message = error ?? hint;
+  const hintId = `${id}-hint`;
+  const errorId = `${id}-error`;
+  // A dica continua visível junto com o erro, para o leitor de tela não perder a regra.
+  const describedBy = [error && errorId, hint && hintId].filter(Boolean).join(' ') || undefined;
   return (
     <div className="grid content-start gap-1.5">
       <Label htmlFor={id}>{label}</Label>
       {cloneElement(children, {
         id,
         'aria-invalid': Boolean(error) || undefined,
-        'aria-describedby': message ? messageId : undefined,
+        'aria-describedby': describedBy,
       })}
-      {message && (
-        <p
-          id={messageId}
-          className={cn('text-xs', error ? 'text-danger' : 'text-muted-foreground')}
-          role={error ? 'alert' : undefined}
-        >
-          {message}
+      {error && (
+        <p id={errorId} className="text-xs text-danger" role="alert">
+          {error}
+        </p>
+      )}
+      {hint && (
+        <p id={hintId} className="text-xs text-muted-foreground">
+          {hint}
         </p>
       )}
     </div>

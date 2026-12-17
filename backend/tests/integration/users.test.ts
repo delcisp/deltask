@@ -108,11 +108,14 @@ describe('Users', () => {
       .set(auth)
       .send({ currentPassword: 'erradaSenha1' })
       .expect(403);
-    await request(app)
+    const deleted = await request(app)
       .delete('/api/v1/users/me')
       .set(auth)
       .send({ currentPassword: validUser.password })
       .expect(204);
+    expect(([] as string[]).concat(deleted.headers['set-cookie'] ?? []).join(';')).toMatch(
+      /dt_refresh=;/,
+    );
     expect(await testDb().user.findUnique({ where: { id: user.id } })).toBeNull();
     expect(await testDb().refreshToken.count({ where: { userId: user.id } })).toBe(0);
   });

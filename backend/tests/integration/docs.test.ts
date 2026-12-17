@@ -11,6 +11,13 @@ describe('Infra HTTP', () => {
     );
   });
 
+  it('o cookie de refresh sai com Secure por padrão', async () => {
+    const res = await request(buildTestApp())
+      .post('/api/v1/auth/register')
+      .send({ name: 'Ana', email: `secure${Date.now()}@example.com`, password: 'senhaForte1' });
+    expect(([] as string[]).concat(res.headers['set-cookie'] ?? []).join(';')).toMatch(/Secure/);
+  });
+
   it('aplica cabeçalhos de segurança e esconde o X-Powered-By', async () => {
     const res = await request(buildTestApp()).get('/api/v1/health').expect(200);
     expect(res.headers['x-powered-by']).toBeUndefined();
