@@ -9,3 +9,17 @@ export type ThemePreference = (typeof ThemePreference)[number];
 
 export const AiProviderId = ['OLLAMA', 'GEMINI', 'GROQ'] as const;
 export type AiProviderId = (typeof AiProviderId)[number];
+
+export const TaskAction = [
+  'CREATED',
+  'UPDATED',
+  'STATUS_CHANGED',
+  'COMPLETED',
+  'REOPENED',
+  'DELETED',
+  'RESTORED',
+] as const;
+export type TaskAction = (typeof TaskAction)[number];
+
+export const ChangeSource = ['USER', 'AGENT'] as const;
+export type ChangeSource = (typeof ChangeSource)[number];

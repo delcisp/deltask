@@ -1,6 +1,15 @@
 import { OpenAPIRegistry, OpenApiGeneratorV31 } from '@asteasolutions/zod-to-openapi';
 import {
   authResponseSchema,
+  calendarQuerySchema,
+  calendarResponseSchema,
+  changeTaskStatusInputSchema,
+  createTaskInputSchema,
+  listTasksQuerySchema,
+  taskHistoryEntrySchema,
+  taskPageSchema,
+  taskSchema,
+  updateTaskInputSchema,
   changePasswordInputSchema,
   deleteAccountInputSchema,
   loginInputSchema,
@@ -11,7 +20,7 @@ import {
   updateProfileInputSchema,
   userSchema,
 } from '@deltask/shared';
-import type { ZodType } from 'zod';
+import { z, type ZodType } from 'zod';
 
 const BASE = '/api/v1';
 
@@ -128,6 +137,115 @@ export function buildOpenApiDocument() {
     security: secured,
     request: body(deleteAccountInputSchema),
     responses: { 204: { description: 'Conta excluída' }, 403: problem('Senha atual incorreta') },
+  });
+
+  const Task = taskSchema.meta({ id: 'Task' });
+  const taskParams = { params: z.object({ id: z.uuid() }) };
+  const notFound = problem('Tarefa não encontrada (ou de outro usuário)');
+
+  registry.registerPath({
+    method: 'get',
+    path: `${BASE}/tasks`,
+    tags: ['Tasks'],
+    summary: 'Lista com filtros, busca sem acentos, ordenação e paginação',
+    description:
+      '`status` e `priority` aceitam vários valores (`?status=PENDING,IN_PROGRESS`). `dueFrom`/`dueTo` são dias no fuso do usuário.',
+    security: secured,
+    request: { query: listTasksQuerySchema },
+    responses: {
+      200: json(taskPageSchema.meta({ id: 'TaskPage' })),
+      422: problem('Filtro inválido'),
+    },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${BASE}/tasks`,
+    tags: ['Tasks'],
+    summary: 'Cria uma tarefa',
+    description:
+      'Com o header `Idempotency-Key`, repetir a requisição devolve a tarefa já criada (200 e `Idempotent-Replayed: true`).',
+    security: secured,
+    request: {
+      ...body(createTaskInputSchema),
+      headers: z.object({ 'Idempotency-Key': z.string().max(100).optional() }),
+    },
+    responses: {
+      201: json(Task, 'Criada'),
+      200: json(Task, 'Repetição com a mesma Idempotency-Key'),
+      422: problem('Dados inválidos'),
+    },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: `${BASE}/tasks/{id}`,
+    tags: ['Tasks'],
+    security: secured,
+    request: taskParams,
+    responses: { 200: json(Task), 404: notFound },
+  });
+  registry.registerPath({
+    method: 'patch',
+    path: `${BASE}/tasks/{id}`,
+    tags: ['Tasks'],
+    summary: 'Edita campos; `null` limpa descrição e vencimento',
+    security: secured,
+    request: { ...taskParams, ...body(updateTaskInputSchema) },
+    responses: {
+      200: json(Task),
+      404: notFound,
+      409: problem('Transição de status inválida'),
+      422: problem('Dados inválidos'),
+    },
+  });
+  registry.registerPath({
+    method: 'delete',
+    path: `${BASE}/tasks/{id}`,
+    tags: ['Tasks'],
+    summary: 'Exclusão lógica (fica no histórico)',
+    security: secured,
+    request: taskParams,
+    responses: { 204: { description: 'Excluída' }, 404: notFound },
+  });
+  registry.registerPath({
+    method: 'patch',
+    path: `${BASE}/tasks/{id}/status`,
+    tags: ['Tasks'],
+    summary: 'Kanban: muda a coluna e, opcionalmente, a posição',
+    security: secured,
+    request: { ...taskParams, ...body(changeTaskStatusInputSchema) },
+    responses: { 200: json(Task), 404: notFound, 409: problem('Transição de status inválida') },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${BASE}/tasks/{id}/complete`,
+    tags: ['Tasks'],
+    summary: 'Conclui (idempotente)',
+    security: secured,
+    request: taskParams,
+    responses: { 200: json(Task), 404: notFound, 409: problem('Tarefa cancelada') },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: `${BASE}/tasks/{id}/history`,
+    tags: ['Tasks'],
+    summary: 'Linha do tempo da tarefa (mais recente primeiro)',
+    security: secured,
+    request: taskParams,
+    responses: {
+      200: json(
+        z.object({ items: z.array(taskHistoryEntrySchema.meta({ id: 'TaskHistoryEntry' })) }),
+      ),
+      404: notFound,
+    },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: `${BASE}/calendar`,
+    tags: ['Tasks'],
+    summary: 'Tarefas agrupadas pelo dia de vencimento no fuso do usuário (até 62 dias)',
+    security: secured,
+    request: { query: calendarQuerySchema },
+    responses: { 200: json(calendarResponseSchema), 422: problem('Intervalo inválido') },
   });
 
   return new OpenApiGeneratorV31(registry.definitions).generateDocument({

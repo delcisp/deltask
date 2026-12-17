@@ -47,17 +47,17 @@
 
 ## 3. Tarefas
 
-| Método | Rota                  | Descrição                                                                               |
-| ------ | --------------------- | --------------------------------------------------------------------------------------- |
-| GET    | `/tasks`              | `?status=&priority=&dueFrom=&dueTo=&overdue=true&q=&sort=dueDate:asc&page=&pageSize=`   |
-| POST   | `/tasks`              | `{ title, description?, priority?, status?, dueDate? }` → 201. Aceita `Idempotency-Key` |
-| GET    | `/tasks/:id`          | Detalhe                                                                                 |
-| PATCH  | `/tasks/:id`          | Campos parciais; `null` limpa `description` e `dueDate`                                 |
-| DELETE | `/tasks/:id`          | Soft delete → 204                                                                       |
-| PATCH  | `/tasks/:id/status`   | `{ status, position? }` (Kanban)                                                        |
-| POST   | `/tasks/:id/complete` | Atalho idempotente                                                                      |
-| GET    | `/tasks/:id/history`  | Linha do tempo da tarefa                                                                |
-| GET    | `/calendar`           | `?from=&to=` (até 62 dias) → `{ days: { "2026-12-21": Task[] } }` no fuso do usuário    |
+| Método | Rota                  | Descrição                                                                                                                                                                                                |
+| ------ | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/tasks`              | `?status=&priority=&dueFrom=&dueTo=&overdue=true&q=&sort=dueDate:asc&page=&pageSize=`. `status` e `priority` aceitam vários valores separados por vírgula; `dueFrom`/`dueTo` são dias no fuso do usuário |
+| POST   | `/tasks`              | `{ title, description?, priority?, status?, dueDate? }` → 201. Aceita `Idempotency-Key`: repetir devolve a mesma tarefa com 200 e `Idempotent-Replayed: true`                                            |
+| GET    | `/tasks/:id`          | Detalhe                                                                                                                                                                                                  |
+| PATCH  | `/tasks/:id`          | Campos parciais; `null` limpa `description` e `dueDate`                                                                                                                                                  |
+| DELETE | `/tasks/:id`          | Soft delete → 204                                                                                                                                                                                        |
+| PATCH  | `/tasks/:id/status`   | `{ status, position? }` (Kanban). Sem `position`, a tarefa vai para o fim da coluna; mover dentro da coluna não entra no histórico                                                                       |
+| POST   | `/tasks/:id/complete` | Atalho idempotente                                                                                                                                                                                       |
+| GET    | `/tasks/:id/history`  | `{ items: [{ action, source, previousData, newData, createdAt }] }`, mais recente primeiro                                                                                                               |
+| GET    | `/calendar`           | `?from=&to=` (até 62 dias) → `{ days: { "2026-12-21": Task[] } }` no fuso do usuário                                                                                                                     |
 
 Formato de `Task`:
 

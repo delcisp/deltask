@@ -19,6 +19,7 @@ import {
   type AuthService,
   type SessionService,
 } from './modules/auth/index.js';
+import { createTasksRouter, type TaskService } from './modules/tasks/index.js';
 import { createUsersRouter, type UserService } from './modules/users/index.js';
 
 export type AppDeps = {
@@ -32,6 +33,7 @@ export type AppDeps = {
   authService: AuthService;
   sessionService: SessionService;
   userService: UserService;
+  taskService: TaskService;
 };
 
 /** Monta o Express a partir das dependências. Os testes injetam as suas. */
@@ -94,6 +96,8 @@ export function createApp(deps: AppDeps): Express {
       endSession: (res) => clearRefreshCookie(res, cookies),
     }),
   );
+
+  app.use('/api/v1', createTasksRouter({ tasks: deps.taskService, authenticate }));
 
   if (deps.enableSwagger) {
     const document = buildOpenApiDocument();
