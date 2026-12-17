@@ -1,4 +1,5 @@
 import {
+  canTransitionTask,
   TASK_DESCRIPTION_MAX,
   TASK_TITLE_MAX,
   TaskPriority,
@@ -155,7 +156,12 @@ function TaskForm({
                 </SelectTrigger>
                 <SelectContent>
                   {TaskStatus.map((s) => (
-                    <SelectItem key={s} value={s}>
+                    <SelectItem
+                      key={s}
+                      value={s}
+                      // Na edição, só os status que a regra permite a partir do atual.
+                      disabled={task ? !canTransitionTask(task.status, s) : false}
+                    >
                       {STATUS_LABEL[s]}
                     </SelectItem>
                   ))}

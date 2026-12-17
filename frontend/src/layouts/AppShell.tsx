@@ -35,8 +35,8 @@ type NavItem = { to: string; label: string; icon: typeof ListTodo; available: bo
 const NAV: NavItem[] = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, available: true },
   { to: '/tasks', label: 'Tarefas', icon: ListTodo, available: true },
-  { to: '/kanban', label: 'Kanban', icon: KanbanSquare, available: false },
-  { to: '/calendar', label: 'Calendário', icon: CalendarDays, available: false },
+  { to: '/kanban', label: 'Kanban', icon: KanbanSquare, available: true },
+  { to: '/calendar', label: 'Calendário', icon: CalendarDays, available: true },
   { to: '/assistant', label: 'Assistente', icon: Bot, available: false },
   { to: '/history', label: 'Histórico', icon: History, available: false },
   { to: '/settings', label: 'Configurações', icon: Settings, available: true },

@@ -252,6 +252,8 @@ function orderBy(sort: TaskSort): Prisma.TaskOrderByWithRelationInput[] {
       return [{ dueDate: { sort: direction, nulls: 'last' } }, ...tieBreak];
     case 'priority':
       return [{ priority: direction }, { dueDate: { sort: 'asc', nulls: 'last' } }, ...tieBreak];
+    case 'position':
+      return [{ position: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }];
     case 'createdAt':
       return [{ createdAt: direction }, { id: 'asc' }];
     default:
