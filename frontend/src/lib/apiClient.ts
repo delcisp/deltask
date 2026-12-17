@@ -15,6 +15,8 @@ export class ApiError extends Error {
   }
 }
 
+type RequestOptions = { signal?: AbortSignal };
+
 type SessionListener = (token: string | null) => void;
 
 const API_BASE = '/api/v1';
@@ -41,8 +43,8 @@ class ApiClient {
   get<T>(path: string): Promise<T> {
     return this.request<T>('GET', path);
   }
-  post<T>(path: string, body?: unknown): Promise<T> {
-    return this.request<T>('POST', path, body);
+  post<T>(path: string, body?: unknown, options: RequestOptions = {}): Promise<T> {
+    return this.request<T>('POST', path, body, false, options);
   }
   patch<T>(path: string, body?: unknown): Promise<T> {
     return this.request<T>('PATCH', path, body);
@@ -90,6 +92,7 @@ class ApiClient {
     path: string,
     body?: unknown,
     retried = false,
+    options: RequestOptions = {},
   ): Promise<T> {
     const headers: Record<string, string> = { Accept: 'application/json' };
     if (body !== undefined) headers['Content-Type'] = 'application/json';
@@ -101,6 +104,7 @@ class ApiClient {
       headers,
       credentials: 'same-origin',
       body: body === undefined ? undefined : JSON.stringify(body),
+      signal: options.signal,
     });
 
     if (res.status === 401 && !retried && !path.startsWith('/auth/')) {
@@ -109,7 +113,7 @@ class ApiClient {
         this.accessToken && this.accessToken !== sentToken
           ? this.accessToken
           : await this.refreshSession();
-      if (token) return this.request<T>(method, path, body, true);
+      if (token) return this.request<T>(method, path, body, true, options);
     }
 
     if (!res.ok) {
