@@ -21,3 +21,6 @@ Object.defineProperty(window, 'matchMedia', {
     dispatchEvent: () => false,
   }),
 });
+
+// jsdom não implementa scrollIntoView (o chat rola até a última mensagem).
+Element.prototype.scrollIntoView = function scrollIntoView() {};
