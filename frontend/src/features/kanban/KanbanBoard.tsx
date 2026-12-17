@@ -19,34 +19,27 @@ import {
   sortableKeyboardCoordinates,
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
-import { useQueries, useQueryClient } from '@tanstack/react-query';
+import { useQueries } from '@tanstack/react-query';
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { ErrorState } from '@/components/common/States';
 import { Button } from '@/components/ui/Button';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { toast } from '@/components/ui/Toaster';
-import { tasksApi, type TaskListParams } from '@/features/tasks/api';
+import { tasksApi } from '@/features/tasks/api';
 import { STATUS_LABEL } from '@/features/tasks/labels';
-import { taskKeys, useChangeStatus } from '@/features/tasks/queries';
+import { taskKeys } from '@/features/tasks/queries';
 import { cn } from '@/lib/cn';
-import { COLUMN_LIMIT } from './constants';
 import { KanbanCardView, SortableKanbanCard, type CardActions } from './KanbanCard';
 import { dropPosition } from './positions';
-
-const columnParams = (status: TaskStatus): TaskListParams => ({
-  status,
-  sort: 'position:asc',
-  pageSize: String(COLUMN_LIMIT),
-});
+import { columnParams, useMoveTask } from './useMoveTask';
 
 const COLUMN_PREFIX = 'column:';
 
 type BoardActions = Omit<CardActions, 'onMove'> & { onCreate: (status: TaskStatus) => void };
 
 export function KanbanBoard({ actions }: { actions: BoardActions }) {
-  const queryClient = useQueryClient();
-  const changeStatus = useChangeStatus();
+  const moveTask = useMoveTask();
   const [active, setActive] = useState<Task | null>(null);
 
   const queries = useQueries({
@@ -77,36 +70,22 @@ export function KanbanBoard({ actions }: { actions: BoardActions }) {
   const findTask = (id: string) =>
     TaskStatus.flatMap((s) => columns[s]?.items ?? []).find((t) => t.id === id);
 
-  /** Atualiza o cache na hora (otimista); o servidor confirma ou o cache é refeito. */
-  const move = (task: Task, to: TaskStatus, position: number) => {
+  /** Atualização otimista com rollback (useMoveTask). */
+  const move = (task: Task, to: TaskStatus, overIndex: number | null) => {
     if (!canTransitionTask(task.status, to)) {
       toast.error(
         `Uma tarefa ${STATUS_LABEL[task.status].toLowerCase()} não pode ir para ${STATUS_LABEL[to]}.`,
       );
       return;
     }
-    const moved: Task = { ...task, status: to, position };
-    queryClient.setQueryData<TaskPage>(
-      taskKeys.list(columnParams(task.status)),
-      (page) =>
-        page && {
-          ...page,
-          items: page.items.filter((t) => t.id !== task.id),
-          total: page.total - (task.status === to ? 0 : 1),
-        },
-    );
-    queryClient.setQueryData<TaskPage>(
-      taskKeys.list(columnParams(to)),
-      (page) =>
-        page && {
-          ...page,
-          items: [...page.items.filter((t) => t.id !== task.id), moved].sort(
-            (a, b) => a.position - b.position,
-          ),
-          total: page.total + (task.status === to ? 0 : 1),
-        },
-    );
-    changeStatus.mutate({ id: task.id, input: { status: to, position } });
+    const page = columns[to];
+    const target = page?.items ?? [];
+    const truncated = page ? page.total > page.items.length : false;
+    const position = dropPosition(target, task.id, overIndex, to === task.status);
+    // Soltar no fim de outra coluna, ou de uma coluna com cartões não carregados: o servidor
+    // calcula o fim real. Nos demais casos, vale a posição entre os vizinhos visíveis.
+    const sendPosition = overIndex !== null || (to === task.status && !truncated);
+    moveTask.mutate({ task, to, position, sendPosition });
   };
 
   const onDragStart = ({ active: dragged }: DragStartEvent) => {
@@ -127,15 +106,12 @@ export function KanbanBoard({ actions }: { actions: BoardActions }) {
       ? null
       : target.findIndex((t) => t.id === overId);
     if (to === task.status && target[overIndex ?? -1]?.id === task.id) return;
-    move(task, to, dropPosition(target, task.id, overIndex, to === task.status));
+    move(task, to, overIndex);
   };
 
   const cardActions: CardActions = {
     ...actions,
-    onMove: (task, to) => {
-      const target = columns[to]?.items ?? [];
-      move(task, to, dropPosition(target, task.id, null, false));
-    },
+    onMove: (task, to) => move(task, to, null),
   };
 
   return (
