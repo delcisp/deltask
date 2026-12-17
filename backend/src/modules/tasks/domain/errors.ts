@@ -19,3 +19,9 @@ export class InvalidStatusTransitionError extends ConflictError {
     );
   }
 }
+
+export class IdempotencyKeyReusedError extends ConflictError {
+  constructor() {
+    super('IDEMPOTENCY_KEY_REUSED', 'Esta Idempotency-Key já criou uma tarefa que foi excluída');
+  }
+}

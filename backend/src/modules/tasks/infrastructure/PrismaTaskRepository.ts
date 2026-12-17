@@ -12,10 +12,16 @@ import type {
   TaskRepository,
 } from '../application/TaskRepository.js';
 import { OPEN_STATUSES, POSITION_GAP, type TaskRecord } from '../domain/Task.js';
+import { IdempotencyKeyReusedError } from '../domain/errors.js';
 
 type Tx = Prisma.TransactionClient;
 
 const CALENDAR_LIMIT = 2000;
+/**
+ * Teto de IDs da busca textual, abaixo do limite de parâmetros do Postgres. Com a meta de
+ * 10 mil tarefas por usuário (database.md §5), um termo muito amplo pode ficar truncado.
+ */
+const SEARCH_LIMIT = 10_000;
 
 export class PrismaTaskRepository implements TaskRepository {
   constructor(private readonly db: Database) {}
@@ -23,7 +29,11 @@ export class PrismaTaskRepository implements TaskRepository {
   async create(
     userId: string,
     data: NewTaskData,
-    options: { idempotencyKey?: string; source: HistoryEntryData['source'] },
+    options: {
+      idempotencyKey?: string;
+      source: HistoryEntryData['source'];
+      completedNotification?: boolean;
+    },
   ): Promise<{ task: TaskRecord; created: boolean }> {
     try {
       const task = await this.db.$transaction(async (tx) => {
@@ -46,6 +56,20 @@ export class PrismaTaskRepository implements TaskRepository {
             status: created.status,
           },
         });
+        if (options.completedNotification && created.completedAt) {
+          await tx.notification.createMany({
+            data: [
+              {
+                userId,
+                taskId: created.id,
+                type: 'COMPLETED',
+                title: `Tarefa concluída: ${created.title}`.slice(0, 200),
+                dedupeKey: `COMPLETED:${created.id}:${created.completedAt.toISOString()}`,
+              },
+            ],
+            skipDuplicates: true,
+          });
+        }
         return created;
       });
       return { task, created: true };
@@ -54,6 +78,8 @@ export class PrismaTaskRepository implements TaskRepository {
         const existing = await this.db.task.findFirst({
           where: { userId, idempotencyKey: options.idempotencyKey },
         });
+        // A chave já criou uma tarefa que foi excluída: não devolve a tarefa apagada.
+        if (existing?.deletedAt) throw new IdempotencyKeyReusedError();
         if (existing) return { task: existing, created: false };
       }
       throw error;
@@ -148,7 +174,9 @@ export class PrismaTaskRepository implements TaskRepository {
     if (filter.due) and.push(dueWhere(filter.due));
     if (filter.overdue) {
       const overdue = overdueWhere(filter.overdue.now, filter.overdue.allDayBefore);
-      and.push(filter.overdue.value ? overdue : { NOT: overdue });
+      // Sem prazo nunca está atrasada. O OR evita o NULL do SQL: NOT (… dueDate < x) com
+      // dueDate nulo dá NULL e esconderia essas tarefas.
+      and.push(filter.overdue.value ? overdue : { OR: [{ dueDate: null }, { NOT: overdue }] });
     }
     if (filter.search) {
       const ids = await this.searchIds(userId, filter.search);
@@ -169,7 +197,8 @@ export class PrismaTaskRepository implements TaskRepository {
       WHERE "userId" = ${userId}::uuid
         AND "deletedAt" IS NULL
         AND f_unaccent(lower("title" || ' ' || coalesce("description", '')))
-            LIKE f_unaccent(lower(${pattern}))`;
+            LIKE f_unaccent(lower(${pattern}))
+      LIMIT ${SEARCH_LIMIT}`;
     return rows.map((row) => row.id);
   }
 }
@@ -234,12 +263,16 @@ function isUniqueViolation(error: unknown): boolean {
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
 }
 
+/** Só aliases curtos e fixos entram no SQL bruto. */
+type SqlAlias = 't' | 'u';
+
 /**
  * Prazo efetivo em SQL (RF-TASK-07, ADR-008): o instante, para tarefas com hora; a meia-noite
  * do dia seguinte no fuso do usuário, para tarefas de dia inteiro. Recebe os aliases da
  * tabela "Task" e da tabela "User" na consulta.
  */
-export function deadlineSql(task: string, user: string): Prisma.Sql {
+export function deadlineSql(task: SqlAlias, user: SqlAlias): Prisma.Sql {
+  if (!/^[a-z]+$/.test(task) || !/^[a-z]+$/.test(user)) throw new Error('Alias SQL inválido');
   const t = Prisma.raw(`"${task}"`);
   const u = Prisma.raw(`"${user}"`);
   return Prisma.sql`

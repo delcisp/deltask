@@ -23,8 +23,13 @@ export class PrismaNotificationRepository implements NotificationRepository {
     filter: { unreadOnly: boolean },
     page: { skip: number; take: number },
   ) {
-    const where: Prisma.NotificationWhereInput = {
+    // Avisos de tarefas excluídas saem da lista (o link levaria a um 404).
+    const visible: Prisma.NotificationWhereInput = {
       userId,
+      OR: [{ taskId: null }, { task: { deletedAt: null } }],
+    };
+    const where: Prisma.NotificationWhereInput = {
+      ...visible,
       ...(filter.unreadOnly && { readAt: null }),
     };
     const [items, total, unreadCount] = await Promise.all([
@@ -44,7 +49,7 @@ export class PrismaNotificationRepository implements NotificationRepository {
         take: page.take,
       }),
       this.db.notification.count({ where }),
-      this.db.notification.count({ where: { userId, readAt: null } }),
+      this.db.notification.count({ where: { ...visible, readAt: null } }),
     ]);
     return { items: items as NotificationRecord[], total, unreadCount };
   }

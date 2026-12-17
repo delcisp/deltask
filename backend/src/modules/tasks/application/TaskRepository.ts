@@ -72,7 +72,12 @@ export interface TaskRepository {
   create(
     userId: string,
     data: NewTaskData,
-    options: { idempotencyKey?: string; source: ChangeSource },
+    options: {
+      idempotencyKey?: string;
+      source: ChangeSource;
+      /** Aviso de "concluída" quando a tarefa já nasce concluída (RF-NOTIF-01). */
+      completedNotification?: boolean;
+    },
   ): Promise<{ task: TaskRecord; created: boolean }>;
   findById(userId: string, id: string): Promise<TaskRecord | null>;
   list(
