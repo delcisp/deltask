@@ -48,6 +48,7 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      - run: npm run check:bundle
       # Só dependências de produção: o CLI do Prisma (dev) tem um aviso transitivo sem correção estável.
       - run: npm audit --omit=dev --audit-level=high
 

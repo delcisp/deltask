@@ -119,6 +119,7 @@ export function buildContainer(env: Env, overrides: ContainerOverrides = {}) {
       const user = await userRepository.findById(userId);
       return { timezone: user?.timezone ?? DEFAULT_TIMEZONE, aiProvider: user?.aiProvider ?? null };
     },
+    notify: (data) => notificationService.notify(data),
     config: {
       userMessagesPerDay: env.AI_USER_MESSAGES_PER_DAY,
       toolStrategy: env.AI_TOOL_STRATEGY,

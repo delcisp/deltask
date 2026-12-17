@@ -2,6 +2,7 @@ import { Prisma } from '../../../generated/prisma/client.js';
 import type { Database } from '../../../infrastructure/prisma/client.js';
 import { deadlineSql } from '../../tasks/index.js';
 import type {
+  NewNotification,
   NotificationRecord,
   NotificationRepository,
 } from '../application/NotificationService.js';
@@ -17,6 +18,10 @@ const DEADLINE = deadlineSql('t', 'u');
 
 export class PrismaNotificationRepository implements NotificationRepository {
   constructor(private readonly db: Database) {}
+
+  async create(data: NewNotification): Promise<void> {
+    await this.db.notification.createMany({ data: [data], skipDuplicates: true });
+  }
 
   async list(
     userId: string,

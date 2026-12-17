@@ -384,16 +384,4 @@ export class PrismaAssistantRepository implements AssistantRepository {
       tokens: (agg._sum.inputTokens ?? 0) + (agg._sum.outputTokens ?? 0),
     };
   }
-
-  async notifyAgentAction(data: {
-    userId: string;
-    taskId: string | null;
-    title: string;
-    dedupeKey: string;
-  }): Promise<void> {
-    await this.db.notification.createMany({
-      data: [{ ...data, type: 'AGENT_ACTION', title: data.title.slice(0, 200) }],
-      skipDuplicates: true,
-    });
-  }
 }

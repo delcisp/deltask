@@ -17,7 +17,18 @@ export type NotificationRecord = {
   createdAt: Date;
 };
 
+/** Aviso criado por outro módulo (ex.: ação do assistente). `dedupeKey` evita repetir. */
+export type NewNotification = {
+  userId: string;
+  type: NotificationType;
+  title: string;
+  taskId: string | null;
+  dedupeKey: string;
+};
+
 export interface NotificationRepository {
+  /** Ignora em silêncio um aviso com a mesma `dedupeKey` do mesmo usuário. */
+  create(data: NewNotification): Promise<void>;
   list(
     userId: string,
     filter: { unreadOnly: boolean },
@@ -62,6 +73,10 @@ export class NotificationService {
 
   markAllRead(userId: string): Promise<void> {
     return this.notifications.markAllRead(userId, this.clock.now());
+  }
+
+  notify(data: NewNotification): Promise<void> {
+    return this.notifications.create({ ...data, title: data.title.slice(0, 200) });
   }
 }
 

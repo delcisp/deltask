@@ -50,14 +50,34 @@ const DONE: Record<AssistantAction['type'], [string, string]> = {
 };
 
 export class PendingActionClosedError extends ConflictError {
-  constructor(status: string) {
+  constructor() {
+    super('PENDING_ACTION_CLOSED', 'Esta ação já foi resolvida.');
+  }
+}
+
+/** 410: a confirmação passou de 10 min ou foi substituída por um cartão mais novo (api.md §2). */
+export class PendingActionExpiredError extends AppError {
+  constructor() {
     super(
-      'PENDING_ACTION_CLOSED',
-      status === 'EXPIRED'
-        ? 'Esta confirmação expirou. Peça de novo ao assistente.'
-        : 'Esta ação já foi resolvida.',
+      410,
+      'PENDING_ACTION_EXPIRED',
+      'Confirmação expirada',
+      'Esta confirmação expirou. Peça de novo ao assistente.',
     );
   }
+}
+
+/** Aviso AGENT_ACTION depois de uma ação confirmada (dedupe pelo id da ação). */
+export type AgentActionNotifier = (data: {
+  type: 'AGENT_ACTION';
+  userId: string;
+  taskId: string | null;
+  title: string;
+  dedupeKey: string;
+}) => Promise<void>;
+
+function closedError(status: string): AppError {
+  return status === 'EXPIRED' ? new PendingActionExpiredError() : new PendingActionClosedError();
 }
 
 /**
@@ -69,6 +89,7 @@ export class ConfirmationService {
     private readonly repo: AssistantRepository,
     private readonly tasks: Pick<TaskService, 'applyBatch'>,
     private readonly clock: Clock,
+    private readonly notify: AgentActionNotifier,
   ) {}
 
   async confirm(
@@ -109,7 +130,7 @@ export class ConfirmationService {
     });
     if (!claimed) {
       const fresh = await this.load(userId, id);
-      throw new PendingActionClosedError(fresh.status === 'PENDING' ? 'EXPIRED' : fresh.status);
+      throw closedError(fresh.status === 'PENDING' ? 'EXPIRED' : fresh.status);
     }
 
     const { operations, labels, tools } = parsed.data;
@@ -187,7 +208,9 @@ export class ConfirmationService {
         finishedAt: this.clock.now(),
       });
     }
-    await this.repo.notifyAgentAction({
+    // Pela API do módulo de notificações, não direto na tabela.
+    await this.notify({
+      type: 'AGENT_ACTION',
       userId,
       taskId:
         actions.length === 1 && actions[0]!.type !== 'TASK_DELETED' ? actions[0]!.taskId : null,
@@ -220,7 +243,7 @@ export class ConfirmationService {
     const rejected = await this.repo.transitionPendingAction(userId, id, 'REJECTED', now, {
       from: 'PENDING',
     });
-    if (!rejected) throw new PendingActionClosedError((await this.load(userId, id)).status);
+    if (!rejected) throw closedError((await this.load(userId, id)).status);
     if (action.runId) {
       await this.repo.addStep({
         userId,
@@ -244,7 +267,7 @@ export class ConfirmationService {
 
   /** Recusa ações resolvidas; marca como EXPIRED (com passo no trace) as que venceram. */
   private async ensureOpen(userId: string, action: PendingActionRecord, now: Date): Promise<void> {
-    if (action.status !== 'PENDING') throw new PendingActionClosedError(action.status);
+    if (action.status !== 'PENDING') throw closedError(action.status);
     if (action.expiresAt > now) return;
     const expired = await this.repo.transitionPendingAction(userId, action.id, 'EXPIRED', now, {
       from: 'PENDING',
@@ -262,7 +285,7 @@ export class ConfirmationService {
       });
       await this.repo.updateRun(action.runId, { status: 'COMPLETED', finishedAt: now });
     }
-    throw new PendingActionClosedError('EXPIRED');
+    throw new PendingActionExpiredError();
   }
 }
 

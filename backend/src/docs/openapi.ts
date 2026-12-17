@@ -401,8 +401,9 @@ export function buildOpenApiDocument() {
         200: json(confirmPendingActionResponseSchema),
         404: problem('Ação não encontrada'),
         409: problem(
-          'Já resolvida, expirada (PENDING_ACTION_CLOSED) ou tarefa alterada depois da prévia (TASK_CHANGED)',
+          'Já resolvida (PENDING_ACTION_CLOSED) ou tarefa alterada depois da prévia (TASK_CHANGED)',
         ),
+        410: problem('Expirada: 10 min ou substituída por um cartão mais novo'),
       },
     },
   );

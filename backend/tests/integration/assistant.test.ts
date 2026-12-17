@@ -264,16 +264,16 @@ describe('assistente', () => {
 
     const second = await ask();
     clock.advance(11 * 60_000);
-    const expired = await ana.post(`/assistant/pending-actions/${second}/confirm`).expect(409);
-    expect(expired.body.detail).toMatch(/expirou/);
+    const expired = await ana.post(`/assistant/pending-actions/${second}/confirm`).expect(410);
+    expect(expired.body).toMatchObject({ code: 'PENDING_ACTION_EXPIRED' });
+    // Recusar uma expirada também responde 410.
+    await ana.post(`/assistant/pending-actions/${second}/reject`).expect(410);
 
     const third = await ask();
     // Um novo cartão na conversa expira o anterior.
     const fourth = await ask();
-    await ana.post(`/assistant/pending-actions/${third}/confirm`).expect(409);
-    await ana
-      .patch(`/tasks/${fourth.length ? task.id : ''}`, { title: 'Relatório final' })
-      .expect(200);
+    await ana.post(`/assistant/pending-actions/${third}/confirm`).expect(410);
+    await ana.patch(`/tasks/${task.id}`, { title: 'Relatório final' }).expect(200);
     const stale = await ana.post(`/assistant/pending-actions/${fourth}/confirm`).expect(409);
     expect(stale.body.code).toBe('TASK_CHANGED');
     await ana.get(`/tasks/${task.id}`).expect(200);

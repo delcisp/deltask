@@ -57,6 +57,12 @@ export default tseslint.config(
     files: ['backend/tests/**/*.ts', 'backend/**/*.test.ts'],
     rules: { 'no-restricted-imports': 'off' },
   },
+  // Scripts de manutenção: Node e saída no terminal.
+  {
+    files: ['scripts/**/*.mjs'],
+    languageOptions: { globals: globals.node },
+    rules: { 'no-console': 'off' },
+  },
   // Frontend: navegador e regras de hooks.
   {
     files: ['frontend/**/*.{ts,tsx}'],
