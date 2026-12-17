@@ -12,6 +12,7 @@ import {
 import { useLocation, useNavigate } from 'react-router';
 import { DeltaMark } from '@/components/common/Logo';
 import { Button } from '@/components/ui/Button';
+import { useAuth } from '@/features/auth/AuthContext';
 import { ChatView } from './ChatView';
 
 const STORAGE_KEY = 'deltask:panel-conversation';
@@ -63,15 +64,22 @@ function AssistantPanel({
   open: boolean;
   onOpenChange(open: boolean): void;
 }) {
+  const { user } = useAuth();
+  // Por usuário: outra conta no mesmo navegador não herda a conversa do painel.
+  const storageKey = `${STORAGE_KEY}:${user?.id ?? ''}`;
   const [conversationId, setConversationId] = useState<string | undefined>(
-    () => localStorage.getItem(STORAGE_KEY) ?? undefined,
+    () => localStorage.getItem(storageKey) ?? undefined,
   );
   const navigate = useNavigate();
-  const select = (id: string | undefined) => {
-    setConversationId(id);
-    if (id) localStorage.setItem(STORAGE_KEY, id);
-    else localStorage.removeItem(STORAGE_KEY);
-  };
+  const select = useCallback(
+    (id: string | undefined) => {
+      setConversationId(id);
+      if (id) localStorage.setItem(storageKey, id);
+      else localStorage.removeItem(storageKey);
+    },
+    [storageKey],
+  );
+  const clear = useCallback(() => select(undefined), [select]);
 
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange} modal={false}>
@@ -123,7 +131,12 @@ function AssistantPanel({
             </div>
           </header>
           <div className="min-h-0 flex-1">
-            <ChatView compact conversationId={conversationId} onConversationCreated={select} />
+            <ChatView
+              compact
+              conversationId={conversationId}
+              onConversationCreated={select}
+              onMissing={clear}
+            />
           </div>
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>

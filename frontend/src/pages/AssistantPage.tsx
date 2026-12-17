@@ -1,5 +1,5 @@
 import { ListTodo } from 'lucide-react';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { Button } from '@/components/ui/Button';
 import { ChatView } from '@/features/assistant/ChatView';
@@ -10,6 +10,8 @@ export function AssistantPage() {
   const { conversationId } = useParams();
   const navigate = useNavigate();
   const [showList, setShowList] = useState(false);
+  // Link para uma conversa excluída: volta para uma conversa nova.
+  const onMissing = useCallback(() => void navigate('/assistant', { replace: true }), [navigate]);
   const select = (id: string | undefined) => {
     setShowList(false);
     void navigate(id ? `/assistant/${id}` : '/assistant');
@@ -42,6 +44,7 @@ export function AssistantPage() {
           <ChatView
             conversationId={conversationId}
             onConversationCreated={(id) => void navigate(`/assistant/${id}`, { replace: true })}
+            onMissing={onMissing}
           />
         </div>
       </section>

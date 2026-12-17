@@ -69,6 +69,7 @@ describe('ChatView', () => {
 
   it('cria a conversa na primeira mensagem, envia e mostra o cartão de confirmação', async () => {
     const calls: string[] = [];
+    const stored: ChatMessage[] = [];
     const fetchMock = mockApi((url, init) => {
       const method = init.method ?? 'GET';
       calls.push(`${method} ${url.replace(/^.*\/api\/v1/, '')}`);
@@ -82,21 +83,26 @@ describe('ChatView', () => {
         });
       }
       if (url.includes(`/conversations/${CONVERSATION}/messages`) && method === 'POST') {
+        const userMessage = message({ role: 'USER', content: 'Apague a tarefa do relatório' });
+        const reply = message({
+          content: 'Preciso da sua aprovação para **excluir**.',
+          runId: RUN,
+          pendingAction: pending,
+        });
+        stored.push(userMessage, reply);
         return json(200, {
-          userMessage: message({ role: 'USER', content: 'Apague a tarefa do relatório' }),
-          message: message({
-            content: 'Preciso da sua aprovação para **excluir**.',
-            runId: RUN,
-            pendingAction: pending,
-          }),
+          userMessage,
+          message: reply,
           actions: [],
           pendingAction: pending,
           runId: RUN,
           provider: { id: 'OLLAMA', model: 'qwen3.5:9b', fallbackUsed: false },
         });
       }
-      if (url.includes(`/conversations/${CONVERSATION}/messages`))
-        return json(200, { items: [], hasMore: false });
+      // O servidor devolve o que já foi guardado (a lista pode ser lida depois do envio).
+      if (url.includes(`/conversations/${CONVERSATION}/messages`)) {
+        return json(200, { items: stored, hasMore: false });
+      }
       if (url.endsWith(`/pending-actions/${pending.id}/confirm`)) {
         return json(200, {
           message: message({ content: 'Pronto: 1 tarefa excluída.' }),

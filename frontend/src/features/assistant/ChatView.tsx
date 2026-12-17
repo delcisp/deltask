@@ -36,15 +36,23 @@ const UNAVAILABLE = new Set([
   'AI_TIMEOUT',
 ]);
 
+class CancelledError extends Error {
+  constructor() {
+    super('O que o assistente já tinha feito antes do cancelamento continua valendo.');
+  }
+}
+
 type Props = {
   conversationId: string | undefined;
   onConversationCreated(id: string): void;
+  /** A conversa não existe mais (excluída em outra aba ou guardada de outra sessão). */
+  onMissing?(): void;
   compact?: boolean;
 };
 
 /**
  * Trocar de conversa zera rascunho, erro e envio (nova instância via `key`). A exceção é a
- * conversa que este chat acabou de criar: a instância continua, para enviar a mensagem em fila.
+ * conversa que este chat acabou de criar: a instância continua, com a primeira mensagem em envio.
  */
 export function ChatView(props: Props) {
   const id = props.conversationId;
@@ -63,16 +71,22 @@ export function ChatView(props: Props) {
       n,
     });
   }
+  // Seleção atual, para não navegar para a conversa nova se o usuário já escolheu outra.
+  const latest = useRef(id);
+  useEffect(() => {
+    latest.current = id;
+  }, [id]);
   const onConversationCreated = (newId: string) => {
+    if (latest.current !== undefined) return;
     setSession((s) => ({ ...s, created: newId }));
     props.onConversationCreated(newId);
   };
   return <ChatSession key={session.key} {...props} onConversationCreated={onConversationCreated} />;
 }
 
-function ChatSession({ conversationId, onConversationCreated, compact = false }: Props) {
+function ChatSession({ conversationId, onConversationCreated, onMissing, compact = false }: Props) {
   const messages = useMessages(conversationId);
-  const send = useSendMessage(conversationId);
+  const send = useSendMessage();
   const create = useCreateConversation();
   const providers = useProviders();
   const [draft, setDraft] = useState('');
@@ -80,7 +94,7 @@ function ChatSession({ conversationId, onConversationCreated, compact = false }:
   const [error, setError] = useState<ApiError | Error | null>(null);
   const abort = useRef<AbortController | null>(null);
   const bottom = useRef<HTMLDivElement>(null);
-  const queued = useRef<string | null>(null);
+  const [announcement, setAnnouncement] = useState('');
 
   const items = flattenMessages(messages.data);
   const busy = pendingText !== null;
@@ -89,51 +103,54 @@ function ChatSession({ conversationId, onConversationCreated, compact = false }:
     bottom.current?.scrollIntoView({ block: 'end' });
   }, [items.length, pendingText]);
 
+  const missing = messages.error instanceof ApiError && messages.error.status === 404;
+  useEffect(() => {
+    if (missing) onMissing?.();
+  }, [missing, onMissing]);
+
   const submit = async (text: string) => {
     const content = text.trim();
     if (!content || busy) return;
     setError(null);
     setDraft('');
     setPendingText(content);
-    if (!conversationId) {
-      // Primeira mensagem: cria a conversa e envia assim que ela estiver selecionada.
+    let target = conversationId;
+    if (!target) {
+      // Primeira mensagem: cria a conversa e envia nela, no mesmo fluxo (sem depender de remontar).
       try {
-        const conversation = await create.mutateAsync();
-        queued.current = content;
-        onConversationCreated(conversation.id);
+        target = (await create.mutateAsync()).id;
+        onConversationCreated(target);
       } catch (e) {
         setPendingText(null);
         setDraft(content);
         setError(e as Error);
+        return;
       }
-      return;
     }
-    await dispatch(content);
+    await dispatch(target, content);
   };
 
-  const dispatch = async (content: string) => {
+  const dispatch = async (target: string, content: string) => {
     const controller = new AbortController();
     abort.current = controller;
+    setAnnouncement('O assistente está trabalhando…');
     try {
-      await send.mutateAsync({ content, signal: controller.signal });
+      const res = await send.mutateAsync({
+        conversationId: target,
+        content,
+        signal: controller.signal,
+      });
+      setAnnouncement(`Resposta do assistente: ${res.message.content}`);
     } catch (e) {
-      if (!controller.signal.aborted) setError(e as Error);
+      setAnnouncement('');
+      // O pedido pode ter rodado em parte no servidor: o aviso diz isso e o texto volta.
+      setError(controller.signal.aborted ? new CancelledError() : (e as Error));
       setDraft((current) => current || content);
     } finally {
       abort.current = null;
       setPendingText(null);
     }
   };
-
-  // Envia a mensagem que esperava a conversa nova ficar selecionada.
-  useEffect(() => {
-    if (conversationId && queued.current) {
-      const content = queued.current;
-      queued.current = null;
-      void dispatch(content);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [conversationId]);
 
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -183,7 +200,7 @@ function ChatSession({ conversationId, onConversationCreated, compact = false }:
                 </Button>
               </div>
             )}
-            <ol className="grid gap-5" aria-live="polite" aria-label="Mensagens">
+            <ol className="grid gap-5" aria-label="Mensagens">
               {items.map((message) => (
                 <ChatMessageView
                   key={message.id}
@@ -207,6 +224,9 @@ function ChatSession({ conversationId, onConversationCreated, compact = false }:
           </>
         )}
         <div ref={bottom} />
+        <p className="sr-only" role="status" aria-live="polite">
+          {announcement}
+        </p>
       </div>
 
       {error && <ChatError error={error} onDismiss={() => setError(null)} />}
@@ -300,7 +320,10 @@ function EmptyChat({ onPick, compact }: { onPick(text: string): void; compact: b
 
 function ChatError({ error, onDismiss }: { error: Error; onDismiss(): void }) {
   const code = error instanceof ApiError ? error.problem?.code : undefined;
-  const special = code && UNAVAILABLE.has(code);
+  const cancelled = error instanceof CancelledError;
+  const special = cancelled || (code && UNAVAILABLE.has(code));
+  // Timeout ou cancelamento: o pedido pode ter rodado em parte.
+  const partial = cancelled || code === 'AI_TIMEOUT';
   return (
     <div
       role="alert"
@@ -315,11 +338,15 @@ function ChatError({ error, onDismiss }: { error: Error; onDismiss(): void }) {
       />
       <div className="grid flex-1 gap-1">
         <p className="font-medium">
-          {special ? (error as ApiError).problem?.title : 'Não foi possível enviar a mensagem.'}
+          {cancelled
+            ? 'Pedido cancelado'
+            : special
+              ? (error as ApiError).problem?.title
+              : 'Não foi possível enviar a mensagem.'}
         </p>
         <p className="text-muted-foreground">
           {error.message}
-          {special && code !== 'RATE_LIMITED' && code !== 'AI_USER_QUOTA' && (
+          {special && !cancelled && code !== 'RATE_LIMITED' && code !== 'AI_USER_QUOTA' && (
             <>
               {' '}
               <Link to="/settings#assistente" className="text-accent underline">
@@ -329,7 +356,9 @@ function ChatError({ error, onDismiss }: { error: Error; onDismiss(): void }) {
           )}
         </p>
         <p className="text-xs text-muted-foreground">
-          Sua mensagem voltou para a caixa de texto. O resto do app continua funcionando.
+          {partial
+            ? 'Confira a conversa antes de reenviar: o que já foi feito aparece nela. Sua mensagem voltou para a caixa de texto.'
+            : 'Sua mensagem voltou para a caixa de texto. O resto do app continua funcionando.'}
         </p>
       </div>
       <Button variant="ghost" size="sm" onClick={onDismiss}>

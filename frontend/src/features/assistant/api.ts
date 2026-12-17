@@ -145,19 +145,34 @@ export function invalidateTaskViews(client: QueryClient) {
   }
 }
 
-export function useSendMessage(conversationId: string | undefined) {
+export function useSendMessage() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({ content, signal }: { content: string; signal?: AbortSignal }) =>
+    mutationFn: ({
+      conversationId,
+      content,
+      signal,
+    }: {
+      conversationId: string;
+      content: string;
+      signal?: AbortSignal;
+    }) =>
       api.post<SendMessageResponse>(
         `${base}/conversations/${conversationId}/messages`,
         { content },
         { signal },
       ),
-    onSuccess: (res) => {
-      if (!conversationId) return;
+    onSuccess: (res, { conversationId }) => {
       appendMessages(client, conversationId, [res.userMessage, res.message]);
       if (res.actions.length) invalidateTaskViews(client);
+    },
+    // Erro, timeout ou cancelamento: o servidor já guardou a mensagem e pode ter feito uma
+    // gravação antes de falhar. Recarrega a conversa e as telas de tarefas.
+    onError: (_error, { conversationId }) => {
+      void client.invalidateQueries({ queryKey: assistantKeys.messages(conversationId) });
+      invalidateTaskViews(client);
+    },
+    onSettled: () => {
       void client.invalidateQueries({ queryKey: assistantKeys.allConversations });
       void client.invalidateQueries({ queryKey: assistantKeys.providers });
       void client.invalidateQueries({ queryKey: ['assistant', 'runs'] });
