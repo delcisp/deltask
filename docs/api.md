@@ -105,39 +105,70 @@ Formato de `Task`:
 
 ## 7. Assistente
 
-| Método         | Rota                                     | Descrição                                                                                                                                                                                                                                                          |
-| -------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| GET            | `/assistant/providers`                   | Provedores configurados no servidor: `[{ id, model, available, supportsTools, isDefault, privacyNote, quotaToday: { used, limit } }]`. Nunca expõe chaves nem URLs                                                                                                 |
-| GET / POST     | `/assistant/conversations`               | Listar (`?q=` busca por título) e criar                                                                                                                                                                                                                            |
-| PATCH / DELETE | `/assistant/conversations/:id`           | Renomear e excluir                                                                                                                                                                                                                                                 |
-| GET            | `/assistant/conversations/:id/messages`  | Mensagens visíveis, paginadas: USER e ASSISTANT com texto (as linhas que só carregam chamadas de ferramenta ficam de fora), cada uma com `actions`, `runId` e, quando houver, `pendingAction` com o status atual, para reconstruir o cartão ao recarregar a página |
-| POST           | `/assistant/conversations/:id/messages`  | `{ content }` → resposta abaixo                                                                                                                                                                                                                                    |
-| POST           | `/assistant/pending-actions/:id/confirm` | Executa a ação → `{ result, runId }`                                                                                                                                                                                                                               |
-| POST           | `/assistant/pending-actions/:id/reject`  | 204                                                                                                                                                                                                                                                                |
+Todas as rotas exigem token. Provedores aparecem pelo ID em maiúsculas (`OLLAMA`, `GEMINI`, `GROQ`); chaves e URLs nunca saem do servidor.
+
+| Método         | Rota                                     | Descrição                                                                                                                                                                                 |
+| -------------- | ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET            | `/assistant/providers`                   | `{ providers: [{ id, model, available, supportsTools, isDefault, isFallback, reason, privacyNote, quotaToday: { used, limit } }], active, userMessagesToday: { used, limit } }`           |
+| GET / POST     | `/assistant/conversations`               | Listar (`?q=` busca por título, `page`, `pageSize`) e criar (`{ title? }` → 201)                                                                                                          |
+| PATCH / DELETE | `/assistant/conversations/:id`           | Renomear (`{ title }`) e excluir (204)                                                                                                                                                    |
+| GET            | `/assistant/conversations/:id/messages`  | Mensagens USER e ASSISTANT com texto, em ordem cronológica: `{ items, hasMore }`; `?before=<id>&limit=` pagina para trás. Cada item traz `actions`, `runId` e o cartão com o status atual |
+| POST           | `/assistant/conversations/:id/messages`  | `{ content }` (1 a 2.000 caracteres) → resposta abaixo. Limite de 10 por minuto e `AI_USER_MESSAGES_PER_DAY` por usuário                                                                  |
+| POST           | `/assistant/pending-actions/:id/confirm` | Executa a ação numa transação → `{ message, actions, runId }`                                                                                                                             |
+| POST           | `/assistant/pending-actions/:id/reject`  | 204                                                                                                                                                                                       |
+| GET            | `/assistant/runs`                        | Execuções do agente (Histórico → Agente): `?status=&from=&to=&page=`                                                                                                                      |
+| GET            | `/assistant/runs/:id`                    | Trace completo: `{ run, steps: [{ stepIndex, agent, stepType, toolName, status, summary, errorCode, durationMs, createdAt }] }`                                                           |
 
 Resposta de `POST …/messages`:
 
 ```json
 {
+  "userMessage": {
+    "id": "…",
+    "role": "USER",
+    "content": "Crie uma tarefa para estudar Node.js amanhã.",
+    "…": "…"
+  },
   "message": {
     "id": "…",
     "role": "ASSISTANT",
     "content": "Criei a tarefa **Estudar Node.js** para amanhã (18/12).",
-    "createdAt": "…"
+    "createdAt": "…",
+    "actions": [{ "type": "TASK_CREATED", "taskId": "…", "label": "Estudar Node.js · 18/12" }],
+    "runId": "…",
+    "pendingAction": null,
+    "provider": { "id": "OLLAMA", "model": "qwen3.5:9b", "fallbackUsed": false }
   },
-  "actions": [{ "type": "TASK_CREATED", "taskId": "…", "label": "Estudar Node.js · amanhã" }],
+  "actions": [{ "type": "TASK_CREATED", "taskId": "…", "label": "Estudar Node.js · 18/12" }],
   "pendingAction": null,
   "runId": "…",
-  "provider": { "id": "ollama", "model": "qwen3.5:9b", "fallbackUsed": false }
+  "provider": { "id": "OLLAMA", "model": "qwen3.5:9b", "fallbackUsed": false }
 }
 ```
 
-Com confirmação pendente:
+Com confirmação pendente (um único cartão por turno, com todas as gravações além da primeira, exclusões e lotes):
 
 ```json
-"pendingAction": { "id": "…", "toolName": "deleteTask", "expiresAt": "…",
-  "preview": { "summary": "Excluir 1 tarefa", "tasks": [{ "id": "…", "title": "Escrever documentação" }] } }
+"pendingAction": {
+  "id": "…", "status": "PENDING", "tools": ["deleteTask"], "expiresAt": "…",
+  "preview": { "summary": "Excluir 1 tarefa", "items": [{ "taskId": "…", "title": "Escrever documentação", "detail": null }], "warnings": [] }
+}
 ```
+
+Erros específicos:
+
+| Status | `code`                  | Quando                                                                                  |
+| ------ | ----------------------- | --------------------------------------------------------------------------------------- |
+| 429    | `RATE_LIMITED`          | Mais de 10 mensagens por minuto                                                         |
+| 429    | `AI_USER_QUOTA`         | Limite diário de mensagens do usuário                                                   |
+| 429    | `AI_QUOTA_EXCEEDED`     | Cota local do provedor (e do fallback) atingida; o `detail` traz o horário de renovação |
+| 503    | `AI_NOT_CONFIGURED`     | Nenhum provedor configurado no servidor                                                 |
+| 503    | `AI_UNAVAILABLE`        | Provedores fora do ar, sem o modelo ou sem suporte a ferramentas                        |
+| 504    | `AI_TIMEOUT`            | A execução passou de 180 s                                                              |
+| 409    | `PENDING_ACTION_CLOSED` | Confirmação já resolvida ou expirada (10 min, ou substituída por um cartão mais novo)   |
+| 409    | `TASK_CHANGED`          | Uma tarefa mudou ou foi excluída depois da prévia: nada é alterado                      |
+
+Falhas do provedor **durante** a resposta (cota, timeout, fora do ar) voltam com 200 e uma mensagem do assistente explicando o problema; a execução fica `FAILED` no trace.
 
 ### Geração de notificações (ADR-010)
 
@@ -146,4 +177,4 @@ Com confirmação pendente:
   - "Vence em breve" vale para tarefas abertas cujo prazo cai dentro de `dueSoonHours` (padrão 24 h).
   - "Atrasada" só sai para prazos vencidos nos últimos 7 dias, para não inundar quem volta depois de muito tempo.
   - O prazo de uma tarefa de dia inteiro é a meia-noite seguinte no fuso do usuário.
-- **Ação do agente:** entra na Fase 4.
+- **Ação do agente:** uma ação confirmada no cartão gera um aviso `AGENT_ACTION` (dedupe pelo id da ação).

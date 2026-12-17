@@ -66,9 +66,33 @@ npm run build
 
 Os testes do backend usam o banco `deltask_test` (variável `TEST_DATABASE_URL`). Nenhum teste chama provedores de IA.
 
-## Configurar a IA
+## Configurar a IA (sem custo)
 
-Chega na Fase 4. O plano, os limites gratuitos de cada provedor e os requisitos de hardware do Ollama estão em [`docs/ai-providers.md`](docs/ai-providers.md).
+O assistente funciona com **Ollama** (local), **Gemini** (chave gratuita) ou **Groq** (plano gratuito). O resto do app funciona sem nenhum deles.
+
+**Ollama (padrão):**
+
+```bash
+# 1. Instale pelo site oficial (ollama.com/download) e baixe um modelo com suporte a ferramentas
+ollama pull qwen3.5:9b
+ollama show qwen3.5:9b      # "tools" precisa aparecer em Capabilities
+# 2. No backend/.env
+AI_PROVIDER=ollama
+OLLAMA_MODEL=qwen3.5:9b
+```
+
+**Gemini:** crie uma chave em aistudio.google.com (sem cartão) e use `AI_PROVIDER=gemini` e `GEMINI_API_KEY=...`. No plano gratuito, o Google pode usar o conteúdo para melhorar os produtos dele: não use dados sensíveis reais.
+
+**Reserva:** `AI_FALLBACK_PROVIDER=gemini` (ou `ollama`, `groq`) responde quando o principal está fora do ar ou sem cota.
+
+**Avaliar um modelo** (cerca de 40 pedidos em português, sem tocar nas suas tarefas):
+
+```bash
+npm run eval -w backend -- --provider=ollama
+npm run eval -w backend -- --provider=gemini --yes   # gasta ~120 requisições da cota
+```
+
+O critério para adotar um modelo como padrão é acertar pelo menos 90%. Limites gratuitos, hardware recomendado e todas as variáveis estão em [`docs/ai-providers.md`](docs/ai-providers.md).
 
 ## Documentação
 
