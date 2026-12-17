@@ -64,12 +64,14 @@ function TaskHistoryTab() {
     page: String(page),
     pageSize: '20',
   };
+  const invalidRange = Boolean(from && to && from > to);
   const history = useQuery({
     queryKey: ['history', 'tasks', params],
     queryFn: () => api.get<TaskHistoryPage>(`/history/tasks${toQueryString(params)}`),
     placeholderData: keepPreviousData,
+    // Intervalo invertido: não pede ao servidor algo que ele vai recusar.
+    enabled: !invalidRange,
   });
-  const invalidRange = Boolean(from && to && from > to);
 
   return (
     <div className="grid gap-4">
