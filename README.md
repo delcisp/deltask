@@ -66,6 +66,23 @@ npm run build
 
 Os testes do backend usam o banco `deltask_test` (variável `TEST_DATABASE_URL`). Nenhum teste chama provedores de IA.
 
+**E2E e acessibilidade (Playwright + axe).** Fluxos de conta, tarefas, assistente e XSS, mais axe (WCAG 2.1 AA) nos dois temas, em 360, 768 e 1280 px. Sobem sozinhos um Ollama falso, a API e o frontend:
+
+```bash
+docker compose exec postgres createdb -U deltask deltask_e2e   # uma vez
+npx playwright install chromium                                # uma vez
+npm run e2e
+```
+
+**Carga das consultas.** Seed de 5 usuários × 10 mil tarefas e p95 por endpoint (meta: 50 ms), num banco próprio que é apagado:
+
+```bash
+docker compose exec postgres createdb -U deltask deltask_bench   # uma vez
+BENCH_DATABASE_URL=postgresql://deltask:deltask@localhost:5432/deltask_bench npm run bench -w backend
+```
+
+`npm run check:bundle` (depois do build) confere que nenhuma chave ou variável do servidor foi parar no bundle do frontend.
+
 ## Configurar a IA (sem custo)
 
 O assistente funciona com **Ollama** (local), **Gemini** (chave gratuita) ou **Groq** (plano gratuito). O resto do app funciona sem nenhum deles.

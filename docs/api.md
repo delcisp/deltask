@@ -157,16 +157,17 @@ Com confirmação pendente (um único cartão por turno, com todas as gravaçõe
 
 Erros específicos:
 
-| Status | `code`                  | Quando                                                                                  |
-| ------ | ----------------------- | --------------------------------------------------------------------------------------- |
-| 429    | `RATE_LIMITED`          | Mais de 10 mensagens por minuto                                                         |
-| 429    | `AI_USER_QUOTA`         | Limite diário de mensagens do usuário                                                   |
-| 429    | `AI_QUOTA_EXCEEDED`     | Cota local do provedor (e do fallback) atingida; o `detail` traz o horário de renovação |
-| 503    | `AI_NOT_CONFIGURED`     | Nenhum provedor configurado no servidor                                                 |
-| 503    | `AI_UNAVAILABLE`        | Provedores fora do ar, sem o modelo ou sem suporte a ferramentas                        |
-| 504    | `AI_TIMEOUT`            | A execução passou de 180 s                                                              |
-| 409    | `PENDING_ACTION_CLOSED` | Confirmação já resolvida ou expirada (10 min, ou substituída por um cartão mais novo)   |
-| 409    | `TASK_CHANGED`          | Uma tarefa mudou ou foi excluída depois da prévia: nada é alterado                      |
+| Status | `code`                   | Quando                                                                                  |
+| ------ | ------------------------ | --------------------------------------------------------------------------------------- |
+| 429    | `RATE_LIMITED`           | Mais de 10 mensagens por minuto                                                         |
+| 429    | `AI_USER_QUOTA`          | Limite diário de mensagens do usuário                                                   |
+| 429    | `AI_QUOTA_EXCEEDED`      | Cota local do provedor (e do fallback) atingida; o `detail` traz o horário de renovação |
+| 503    | `AI_NOT_CONFIGURED`      | Nenhum provedor configurado no servidor                                                 |
+| 503    | `AI_UNAVAILABLE`         | Provedores fora do ar, sem o modelo ou sem suporte a ferramentas                        |
+| 504    | `AI_TIMEOUT`             | A execução passou de 180 s                                                              |
+| 409    | `PENDING_ACTION_CLOSED`  | Confirmação já resolvida (aprovada, recusada ou com falha)                              |
+| 410    | `PENDING_ACTION_EXPIRED` | Confirmação expirada (10 min, ou substituída por um cartão mais novo)                   |
+| 409    | `TASK_CHANGED`           | Uma tarefa mudou ou foi excluída depois da prévia: nada é alterado                      |
 
 Falhas do provedor **durante** a resposta (cota, timeout, fora do ar) voltam com 200 e uma mensagem do assistente explicando o problema; a execução fica `FAILED` no trace.
 

@@ -1,4 +1,4 @@
-import { pino, type Logger } from 'pino';
+import { pino, type DestinationStream, type Logger } from 'pino';
 
 /** Caminhos que nunca podem aparecer nos logs (security.md §6). */
 export const REDACT_PATHS = [
@@ -17,10 +17,11 @@ export const REDACT_PATHS = [
   '*.apiKey',
 ];
 
-export function createLogger(level: string): Logger {
-  return pino({
+export function createLogger(level: string, destination?: DestinationStream): Logger {
+  const options = {
     level,
     redact: { paths: REDACT_PATHS, censor: '[redacted]' },
     base: { service: 'deltask-api' },
-  });
+  };
+  return destination ? pino(options, destination) : pino(options);
 }

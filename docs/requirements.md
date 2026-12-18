@@ -36,7 +36,7 @@ O Deltask é uma plataforma de gerenciamento de tarefas. O usuário pode organiz
 - Busca semântica com embeddings na memória do assistente (avaliar na v2).
 - Chave de API informada pelo próprio usuário na interface. Na v1 as chaves ficam só no `.env` do servidor.
 - OAuth social (Google/GitHub).
-- Streaming de tokens no chat (avaliar na Fase 5; a v1 responde por requisição).
+- Streaming de tokens no chat. Avaliado na Fase 5 e adiado para a v2 (ADR-015); a v1 responde por requisição.
 - Deploy público. A v1 entrega execução local com Docker Compose. Uma hospedagem gratuita pode ser avaliada na Fase 6, com a sua aprovação.
 
 ## 3. Requisitos funcionais

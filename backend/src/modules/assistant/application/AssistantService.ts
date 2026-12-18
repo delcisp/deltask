@@ -26,7 +26,7 @@ import type {
   PendingActionRecord,
 } from './AssistantRepository.js';
 import type { CircuitBreaker } from './CircuitBreaker.js';
-import { ConfirmationService } from './ConfirmationService.js';
+import { ConfirmationService, type AgentActionNotifier } from './ConfirmationService.js';
 import { ContextBuilder } from './ContextBuilder.js';
 import { Orchestrator, type ToolStrategy, type TraceStep } from './Orchestrator.js';
 import { LlmProviderError, type LlmProvider } from './ports/LlmProvider.js';
@@ -67,6 +67,7 @@ export type AssistantDeps = {
   clock: Clock;
   logger: Logger;
   userSettings: UserSettingsLookup;
+  notify: AgentActionNotifier;
   config: AssistantConfig;
   sleep?: Sleep;
 };
@@ -80,7 +81,7 @@ export class AssistantService {
   constructor(private readonly deps: AssistantDeps) {
     this.orchestrator = new Orchestrator(deps.tools);
     this.context = new ContextBuilder(deps.repo);
-    this.confirmations = new ConfirmationService(deps.repo, deps.tasks, deps.clock);
+    this.confirmations = new ConfirmationService(deps.repo, deps.tasks, deps.clock, deps.notify);
   }
 
   // ---------- Provedores ----------
@@ -584,6 +585,11 @@ export class AssistantService {
     const conversation = await this.deps.repo.findConversation(userId, id);
     if (!conversation) throw new NotFoundError('Conversa');
     return conversation;
+  }
+
+  /** Retenção do trace, do uso de LLM e das ações pendentes (database.md §6). */
+  purgeHistory(days: number) {
+    return this.deps.repo.purgeBefore(new Date(this.deps.clock.now().getTime() - days * DAY_MS));
   }
 
   private dayAgo(): Date {

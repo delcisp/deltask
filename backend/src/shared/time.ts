@@ -17,15 +17,26 @@ export function utcDate(instant: Date): string {
   return instant.toISOString().slice(0, 10);
 }
 
+/**
+ * Formatadores por fuso. Criar um `Intl.DateTimeFormat` é caro (dezenas de µs); o calendário
+ * formata milhares de datas por requisição. Poucos fusos distintos, então o cache fica pequeno.
+ */
+const dayFormatters = new Map<string, Intl.DateTimeFormat>();
+
 /** Dia (`YYYY-MM-DD`) de um instante no fuso informado. */
 export function dateInTimeZone(instant: Date, timeZone: string): string {
-  // en-CA formata como AAAA-MM-DD.
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(instant);
+  let formatter = dayFormatters.get(timeZone);
+  if (!formatter) {
+    // en-CA formata como AAAA-MM-DD.
+    formatter = new Intl.DateTimeFormat('en-CA', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    });
+    dayFormatters.set(timeZone, formatter);
+  }
+  return formatter.format(instant);
 }
 
 /** Instante da meia-noite de `date` no fuso informado. */

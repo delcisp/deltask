@@ -8,6 +8,7 @@ import {
 } from './infrastructure/security/PasswordHasher.js';
 import { JoseAccessTokenService } from './infrastructure/security/TokenService.js';
 import { createLogger } from './shared/logger.js';
+import { RETENTION_DAYS, RetentionJob } from './jobs/RetentionJob.js';
 import { systemClock, type Clock } from './shared/clock.js';
 import { AuthService, PrismaRefreshTokenRepository, SessionService } from './modules/auth/index.js';
 import { AnalyticsService, PrismaAnalyticsRepository } from './modules/analytics/index.js';
@@ -119,6 +120,7 @@ export function buildContainer(env: Env, overrides: ContainerOverrides = {}) {
       const user = await userRepository.findById(userId);
       return { timezone: user?.timezone ?? DEFAULT_TIMEZONE, aiProvider: user?.aiProvider ?? null };
     },
+    notify: (data) => notificationService.notify(data),
     config: {
       userMessagesPerDay: env.AI_USER_MESSAGES_PER_DAY,
       toolStrategy: env.AI_TOOL_STRATEGY,
@@ -145,5 +147,23 @@ export function buildContainer(env: Env, overrides: ContainerOverrides = {}) {
     assistantRateLimit: overrides.assistantRateLimit ?? { windowMs: 60_000, limit: 10 },
   };
 
-  return { db, logger, appDeps, notificationScheduler };
+  const retentionJob = new RetentionJob(
+    [
+      {
+        name: 'tarefasExcluidas',
+        run: () => taskService.purgeDeleted(RETENTION_DAYS.deletedTasks),
+      },
+      {
+        name: 'notificacoesLidas',
+        run: () => notificationService.purgeRead(RETENTION_DAYS.readNotifications),
+      },
+      {
+        name: 'historicoDoAssistente',
+        run: () => assistantService.purgeHistory(RETENTION_DAYS.agentHistory),
+      },
+    ],
+    logger,
+  );
+
+  return { db, logger, appDeps, notificationScheduler, retentionJob };
 }

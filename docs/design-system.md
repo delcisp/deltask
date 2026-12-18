@@ -19,26 +19,27 @@ Os tokens são definidos em `frontend/src/styles/globals.css` com o `@theme` do 
 
 ### 2.1 Cores (paleta do briefing, refinada para contraste AA)
 
-| Token                  | Dark      | Light              | Uso                       | Contraste verificado        |
-| ---------------------- | --------- | ------------------ | ------------------------- | --------------------------- |
-| `--background`         | `#171525` | `#F8FAFC`          | Fundo da aplicação        |                             |
-| `--surface` (card)     | `#242238` | `#FFFFFF`          | Cards, painéis            |                             |
-| `--surface-raised`     | `#2E2B47` | `#FFFFFF` + sombra | Modais, popovers          |                             |
-| `--border`             | `#35324F` | `#E4E2EE`          | Divisores                 |                             |
-| `--foreground`         | `#F4F3FA` | `#1A1830`          | Texto principal           | 16,3:1 no dark              |
-| `--muted-foreground`   | `#A09CB8` | `#64607A`          | Texto secundário          | 5,8:1 / 6,0:1 ✅            |
-| `--primary`            | `#8B5CF6` | `#7C3AED`          | Ações primárias, foco     | ver nota                    |
-| `--primary-foreground` | `#FFFFFF` | `#FFFFFF`          | Texto em botão primário   |                             |
-| `--accent`             | `#A78BFA` | `#7C3AED`          | Links, destaques, IA      | 5,7:1 sobre surface dark ✅ |
-| `--success`            | `#22C55E` | `#15803D`          | Concluída                 | 7,9:1 / 5,0:1 ✅            |
-| `--warning`            | `#FBBF24` | `#B45309`          | Atenção, HIGH             | 9,2:1 / 5,0:1 ✅            |
-| `--danger`             | `#F87171` | `#DC2626`          | Atrasada, URGENT, excluir | 5,6:1 / 4,8:1 ✅            |
-| `--info`               | `#60A5FA` | `#2563EB`          | Em andamento              |                             |
+| Token                  | Dark      | Light              | Uso                       | Contraste verificado           |
+| ---------------------- | --------- | ------------------ | ------------------------- | ------------------------------ |
+| `--background`         | `#171525` | `#F8FAFC`          | Fundo da aplicação        |                                |
+| `--surface` (card)     | `#242238` | `#FFFFFF`          | Cards, painéis            |                                |
+| `--surface-raised`     | `#2E2B47` | `#FFFFFF` + sombra | Modais, popovers          |                                |
+| `--border`             | `#35324F` | `#E4E2EE`          | Divisores                 |                                |
+| `--foreground`         | `#F4F3FA` | `#1A1830`          | Texto principal           | 16,3:1 no dark                 |
+| `--muted-foreground`   | `#A09CB8` | `#64607A`          | Texto secundário          | 5,8:1 / 6,0:1 ✅               |
+| `--primary`            | `#8B5CF6` | `#7C3AED`          | Ações primárias, foco     | ver nota                       |
+| `--primary-foreground` | `#FFFFFF` | `#FFFFFF`          | Texto em botão primário   |                                |
+| `--accent`             | `#A78BFA` | `#7C3AED`          | Links, destaques, IA      | 5,7:1 sobre surface dark ✅    |
+| `--success`            | `#22C55E` | `#15803D`          | Concluída                 | 7,9:1 / 5,0:1 ✅               |
+| `--warning`            | `#FBBF24` | `#B45309`          | Atenção, HIGH             | 9,2:1 / 5,0:1 ✅               |
+| `--danger`             | `#FCA5A5` | `#B91C1C`          | Atrasada, URGENT, excluir | 5,3:1 / 5,3:1 sobre o badge ✅ |
+| `--info`               | `#93C5FD` | `#1D4ED8`          | Em andamento              | 5,5:1 / 5,5:1 sobre o badge ✅ |
 
 **Refinamentos em relação ao briefing, e por quê:**
 
 - Texto branco sobre `#8B5CF6` tem **4,23:1**, abaixo do AA (4,5:1) para texto normal. Por isso o botão primário usa `#7C3AED` (5,7:1) no fundo e reserva o `#8B5CF6` para hover, foco e elementos não textuais no dark mode.
 - `#22C55E`, `#F59E0B` e `#EF4444` funcionam como cor de ícone e fundo no dark, mas falham como texto sobre branco. No light mode usamos tons mais escuros da mesma família.
+- **Fase 5 (axe):** texto colorido sobre o próprio fundo suave (`danger` sobre `danger-soft`) ficava em 3,9:1 a 4,2:1. `danger` e `info` foram escurecidos no claro e clareados no escuro; a medida vale também sobre `surface-raised` (cartões do Kanban e modais). O botão destrutivo continua `#DC2626` com texto branco (4,8:1).
 - Os badges de status e prioridade sempre combinam **cor + ícone + texto**. A cor nunca é a única pista.
 
 **Escala de prioridade:** LOW = neutro (`muted`), MEDIUM = `info`, HIGH = `warning`, URGENT = `danger` com ícone de chama.

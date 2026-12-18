@@ -9,7 +9,7 @@ import { PriorityBadge } from '@/components/common/TaskBadges';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Skeleton } from '@/components/ui/Skeleton';
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/Tabs';
+import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { useAuth } from '@/features/auth/AuthContext';
 import {
   useActivity,
@@ -135,12 +135,15 @@ function ProductivityCard() {
           <CardTitle>Produtividade</CardTitle>
           <CardDescription>Tarefas concluídas por dia, no seu fuso.</CardDescription>
         </div>
-        <Tabs value={range} onValueChange={(v) => setRange(v as Range)}>
-          <TabsList>
-            <TabsTrigger value="7d">7 dias</TabsTrigger>
-            <TabsTrigger value="30d">30 dias</TabsTrigger>
-          </TabsList>
-        </Tabs>
+        <SegmentedControl<Range>
+          label="Período"
+          value={range}
+          onValueChange={setRange}
+          options={[
+            { value: '7d', label: '7 dias' },
+            { value: '30d', label: '30 dias' },
+          ]}
+        />
       </CardHeader>
       <CardContent className="grid gap-5">
         {productivity.isError ? (

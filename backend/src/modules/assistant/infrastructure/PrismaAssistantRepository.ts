@@ -385,15 +385,17 @@ export class PrismaAssistantRepository implements AssistantRepository {
     };
   }
 
-  async notifyAgentAction(data: {
-    userId: string;
-    taskId: string | null;
-    title: string;
-    dedupeKey: string;
-  }): Promise<void> {
-    await this.db.notification.createMany({
-      data: [{ ...data, type: 'AGENT_ACTION', title: data.title.slice(0, 200) }],
-      skipDuplicates: true,
+  purgeBefore(before: Date) {
+    return this.db.$transaction(async (tx) => {
+      const pending = await tx.pendingAction.deleteMany({ where: { createdAt: { lt: before } } });
+      // Passos sem execução (ou de execuções antigas) e as execuções; os passos de uma execução
+      // também cairiam em cascata, mas a contagem fica mais clara assim.
+      const steps = await tx.agentLog.deleteMany({ where: { createdAt: { lt: before } } });
+      const runs = await tx.agentRun.deleteMany({
+        where: { startedAt: { lt: before }, status: { not: 'RUNNING' } },
+      });
+      const usage = await tx.llmUsage.deleteMany({ where: { createdAt: { lt: before } } });
+      return { runs: runs.count, steps: steps.count, usage: usage.count, pending: pending.count };
     });
   }
 }

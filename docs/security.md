@@ -82,15 +82,15 @@ Fronteiras: navegador ↔ API (não confiável → validado), API ↔ LLM (a sa�
 
 ## 8. Checklist de testes de segurança (Fases 2 a 5)
 
-- [ ] Rota protegida sem token → 401; token expirado → 401; token com `alg: none` ou outro `aud` → 401.
-- [ ] Reuso de refresh fora da janela revoga a família.
-- [ ] Usuário B recebe 404 em todos os endpoints e ferramentas com IDs do usuário A.
-- [ ] Rate limit de login retorna 429 após 5 falhas.
-- [ ] Campos extras no corpo são rejeitados (422).
-- [ ] Busca com `'; DROP TABLE` e `%` retorna resultados normais.
-- [ ] Título `<img src=x onerror=alert(1)>` aparece como texto em todas as telas e no chat.
-- [ ] Injeção em título de tarefa não exclui nada e não faz mais de 1 gravação sem confirmação.
-- [ ] Resposta do modelo com `![](https://...)` não carrega imagem.
-- [ ] Confirmar `PendingAction` de outro usuário → 404; expirada → 410; tarefa alterada desde a prévia → 409; dois cliques → executa uma vez.
-- [ ] Nenhuma chave aparece no bundle do frontend (`grep` no build) nem nos logs.
-- [ ] `npm audit` sem vulnerabilidades altas.
+- [x] Rota protegida sem token → 401; token expirado → 401; token com `alg: none` ou outro `aud` → 401. (`auth.test.ts`)
+- [x] Reuso de refresh fora da janela revoga a família. (`auth.test.ts`)
+- [x] Usuário B recebe 404 em todos os endpoints e ferramentas com IDs do usuário A. (`security.test.ts`, `tasks.test.ts`, `assistant.test.ts`)
+- [x] Rate limit de login retorna 429 após 5 falhas. (`auth.test.ts`)
+- [x] Campos extras no corpo são rejeitados (422). (`security.test.ts`)
+- [x] Busca com `'; DROP TABLE` e `%` retorna resultados normais. (`security.test.ts`, `tasks.test.ts`)
+- [x] Título `<img src=x onerror=alert(1)>` aparece como texto em todas as telas e no chat. (`security.test.ts`, E2E `xss.spec.ts`)
+- [x] Injeção em título de tarefa não exclui nada e não faz mais de 1 gravação sem confirmação. (`assistant.test.ts`, `sanitize.test.ts`)
+- [x] Resposta do modelo com `![](https://...)` não carrega imagem. (`Markdown.test.tsx`)
+- [x] Confirmar `PendingAction` de outro usuário → 404; expirada → 410; tarefa alterada desde a prévia → 409; dois cliques → executa uma vez. (`assistant.test.ts`)
+- [x] Nenhuma chave aparece no bundle do frontend (`grep` no build) nem nos logs. (`npm run check:bundle` no CI, `logger.test.ts`)
+- [x] `npm audit` sem vulnerabilidades altas. (CI)

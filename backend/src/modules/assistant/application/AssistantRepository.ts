@@ -223,12 +223,11 @@ export interface AssistantRepository {
     provider: AiProviderId,
     since: Date,
   ): Promise<{ requests: number; tokens: number }>;
-
-  /** Aviso AGENT_ACTION depois de uma ação confirmada (dedupe pelo id do passo). */
-  notifyAgentAction(data: {
-    userId: string;
-    taskId: string | null;
-    title: string;
-    dedupeKey: string;
-  }): Promise<void>;
+  /**
+   * Retenção (database.md §6): apaga execuções (com os passos), uso de LLM e ações pendentes
+   * criadas antes de `before`. As conversas e mensagens ficam até o usuário excluir.
+   */
+  purgeBefore(
+    before: Date,
+  ): Promise<{ runs: number; steps: number; usage: number; pending: number }>;
 }

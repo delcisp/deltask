@@ -17,7 +17,20 @@ export type NotificationRecord = {
   createdAt: Date;
 };
 
+/** Aviso criado por outro módulo (ex.: ação do assistente). `dedupeKey` evita repetir. */
+export type NewNotification = {
+  userId: string;
+  type: NotificationType;
+  title: string;
+  taskId: string | null;
+  dedupeKey: string;
+};
+
 export interface NotificationRepository {
+  /** Ignora em silêncio um aviso com a mesma `dedupeKey` do mesmo usuário. */
+  create(data: NewNotification): Promise<void>;
+  /** Apaga as notificações lidas antes de `before`. */
+  purgeRead(before: Date): Promise<number>;
   list(
     userId: string,
     filter: { unreadOnly: boolean },
@@ -62,6 +75,15 @@ export class NotificationService {
 
   markAllRead(userId: string): Promise<void> {
     return this.notifications.markAllRead(userId, this.clock.now());
+  }
+
+  /** Retenção (database.md §6): notificações lidas ficam `days` dias. */
+  purgeRead(days: number): Promise<number> {
+    return this.notifications.purgeRead(new Date(this.clock.now().getTime() - days * 86_400_000));
+  }
+
+  notify(data: NewNotification): Promise<void> {
+    return this.notifications.create({ ...data, title: data.title.slice(0, 200) });
   }
 }
 
