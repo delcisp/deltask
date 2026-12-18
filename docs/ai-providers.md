@@ -1,7 +1,7 @@
 # Deltask: Provedores de IA sem custo (AI Provider)
 
 > Fase 1. Status: **proposta, aguardando aprovação**. Responsáveis: AI & Agent Engineer, com revisão de Security e Architect.
-> Pesquisa feita em 17/12/2026. Os planos gratuitos mudam sem aviso: **os números abaixo são referência, não garantia**. A fonte de verdade é o painel de cada provedor (links na §5).
+> Pesquisa feita em 17/12/2026 e conferida em 18/12/2026 (Fase 6), sem mudanças. Os planos gratuitos mudam sem aviso: **os números abaixo são referência, não garantia**. A fonte de verdade é o painel de cada provedor (links na §5).
 
 > **Fase 4:** adaptadores em `backend/src/modules/assistant/infrastructure/providers`. Variáveis finais em `backend/.env.example`. Avaliação de modelos: `npm run eval -w backend -- --provider=ollama` (ver README). Ajustes no [ADR-014](decisions/ADR-014-ajustes-da-fase-4.md).
 
@@ -121,7 +121,9 @@ Modelos pequenos e cotas apertadas exigem contexto menor. O `ContextBuilder` usa
 | `standard` | Gemini, Ollama acima de 9B (ex.: `gemma3:12b`) | ~6 mil tokens          | As 12                                                                              | Truncadas após 2 turnos                   |
 | `compact`  | Groq, Ollama até 9B                            | ~2,5 mil tokens        | Só as do especialista escolhido (`AI_TOOL_STRATEGY=routed`, ver `ai-agents.md` §3) | Removidas após 1 turno (fica só o resumo) |
 
-## 5. Como configurar (vai para o README na Fase 2)
+## 5. Como configurar
+
+> Passo a passo atualizado em [`guides/configurar-ia.md`](guides/configurar-ia.md).
 
 **Ollama (recomendado para começar)**
 
