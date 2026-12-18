@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/Button';
 import { Field } from '@/components/ui/Field';
 import { Input } from '@/components/ui/Input';
 import { useAuth } from '@/features/auth/AuthContext';
+import { PublicDemoNotice } from '@/features/auth/PublicDemoNotice';
 import { applyServerErrors } from '@/lib/formErrors';
 
 export function LoginPage() {
@@ -39,6 +40,7 @@ export function LoginPage() {
           Entre para continuar organizando suas tarefas.
         </p>
       </div>
+      <PublicDemoNotice />
       <form onSubmit={onSubmit} noValidate className="grid gap-4">
         <Field label="E-mail" error={errors.email?.message}>
           <Input type="email" autoComplete="email" {...form.register('email')} />

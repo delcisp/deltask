@@ -57,6 +57,7 @@ O assistente precisa de um modelo: veja [Configurar a IA](docs/guides/configurar
 | [Configurar a IA](docs/guides/configurar-ia.md) | Ollama, Gemini e Groq passo a passo, modelos por hardware, limites gratuitos |
 | [Como usar](docs/guides/uso.md)                 | Cada tela e o que o assistente pode fazer                                    |
 | [Demo roteirizada](docs/guides/demo.md)         | Apresentação de 5 minutos, com o que destacar                                |
+| [Publicar online](docs/guides/deploy.md)        | Demo gratuita com Render, Neon e Gemini                                      |
 
 ## Tecnologias
 
@@ -81,7 +82,7 @@ deltask/
 └── docs/        # requisitos, arquitetura, banco, API, IA, segurança, ADRs, guias
 ```
 
-Cada módulo do backend tem domínio, aplicação, infraestrutura e HTTP, e os módulos só se falam pelo `index.ts` uns dos outros (regra do ESLint). As decisões estão registradas em [16 ADRs](docs/decisions/README.md).
+Cada módulo do backend tem domínio, aplicação, infraestrutura e HTTP, e os módulos só se falam pelo `index.ts` uns dos outros (regra do ESLint). As decisões estão registradas em [17 ADRs](docs/decisions/README.md).
 
 ## Desenvolvimento
 
@@ -110,7 +111,7 @@ Detalhes de E2E, bench e avaliação de modelos estão em [Instalação](docs/gu
 
 - [`docs/`](docs/README.md): requisitos, arquitetura, banco, API, agentes de IA, provedores gratuitos, segurança e Design System.
 - [Relatório de qualidade](docs/quality-report.md): segurança, desempenho, acessibilidade e E2E.
-- [Avaliação de hospedagem gratuita](docs/hospedagem.md).
+- [Avaliação de hospedagem gratuita](docs/hospedagem.md) e [guia de deploy](docs/guides/deploy.md).
 
 ## Licença
 

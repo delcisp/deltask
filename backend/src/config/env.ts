@@ -38,6 +38,12 @@ const envSchema = z.object({
   /** Intervalo do job de avisos de vencimento e atraso (ADR-010). */
   NOTIFICATION_JOB_INTERVAL_MINUTES: z.coerce.number().int().min(1).max(60).default(5),
   TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(0),
+  /** Build do frontend servido pela API (deploy de contêiner único, ADR-017). Vazio = não serve. */
+  WEB_DIST_DIR: z
+    .string()
+    .trim()
+    .optional()
+    .transform((v) => v || undefined),
 
   // ---------- Assistente de IA (ai-providers.md §3). Nada aqui é obrigatório. ----------
   AI_PROVIDER: aiProvider.default('ollama'),
@@ -68,7 +74,12 @@ export type Env = z.infer<typeof envSchema>;
 
 /** Valida as variáveis de ambiente no boot. O processo não sobe com configuração inválida. */
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
-  const parsed = envSchema.safeParse(source);
+  // No Render, a URL pública do serviço vem em RENDER_EXTERNAL_URL (ADR-017).
+  const withDefaults = {
+    ...source,
+    WEB_ORIGIN: source.WEB_ORIGIN || source.RENDER_EXTERNAL_URL || undefined,
+  };
+  const parsed = envSchema.safeParse(withDefaults);
   if (!parsed.success) {
     const details = parsed.error.issues
       .map((issue) => `  - ${issue.path.join('.')}: ${issue.message}`)

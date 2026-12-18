@@ -11,6 +11,7 @@ import { createErrorHandler, notFoundHandler } from './middleware/errorHandler.j
 import { requireSameOrigin } from './middleware/originCheck.js';
 import { createRateLimiters, type RateLimitConfig } from './middleware/rateLimit.js';
 import { requestId } from './middleware/requestId.js';
+import { createWebBundle } from './middleware/serveWeb.js';
 import type { AccessTokenService } from './infrastructure/security/TokenService.js';
 import {
   clearRefreshCookie,
@@ -50,6 +51,8 @@ export type AppDeps = {
   historyService: HistoryService;
   assistantService: AssistantService;
   assistantRateLimit: AssistantRateLimit;
+  /** Pasta com o build do frontend. Se definida, a API também serve a SPA (ADR-017). */
+  webDir?: string;
 };
 
 /** Monta o Express a partir das dependências. Os testes injetam as suas. */
@@ -61,6 +64,7 @@ export function createApp(deps: AppDeps): Express {
   const limiters = createRateLimiters(deps.rateLimits);
   const authenticate = createAuthenticate(deps.accessTokens);
   const cookies = { secure: deps.secureCookies };
+  const web = deps.webDir ? createWebBundle(deps.webDir) : undefined;
 
   app.use(requestId);
   app.use(
@@ -75,6 +79,7 @@ export function createApp(deps: AppDeps): Express {
       contentSecurityPolicy: {
         directives: {
           defaultSrc: ["'self'"],
+          scriptSrc: ["'self'", ...(web?.scriptHashes ?? [])],
           imgSrc: ["'self'", 'data:'],
           frameAncestors: ["'none'"],
         },
@@ -82,6 +87,8 @@ export function createApp(deps: AppDeps): Express {
     }),
   );
   app.use(cors({ origin: deps.webOrigin, credentials: true }));
+  // Arquivos do frontend antes do limite global: carregar a página não gasta a cota da API.
+  if (web) app.use(web.router);
   app.use(limiters.global);
   app.use(express.json({ limit: '100kb' }));
   app.use(cookieParser());
