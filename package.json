@@ -25,7 +25,8 @@
     "db:migrate": "npm run db:migrate --workspace backend",
     "prepare": "husky",
     "check:bundle": "node scripts/check-bundle.mjs",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "seed:demo": "node scripts/seed-demo.mjs"
   },
   "lint-staged": {
     "*.{ts,tsx,js,mjs}": [
