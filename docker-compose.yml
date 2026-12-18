@@ -1,4 +1,5 @@
-# Banco local para desenvolvimento. O backend e o frontend rodam com `npm run dev`.
+# `docker compose up -d` sobe tudo: Postgres, migrations, API e frontend em http://localhost:8080.
+# Para desenvolver, suba só o banco (`docker compose up -d postgres`) e use `npm run dev`.
 services:
   postgres:
     image: postgres:17-alpine
@@ -7,7 +8,8 @@ services:
       POSTGRES_PASSWORD: deltask
       POSTGRES_DB: deltask
     ports:
-      - '5432:5432'
+      # Só na sua máquina, nunca na rede.
+      - '127.0.0.1:5432:5432'
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./backend/prisma/init:/docker-entrypoint-initdb.d:ro
@@ -17,5 +19,61 @@ services:
       timeout: 3s
       retries: 10
 
+  # Aplica as migrations e sai. A API só sobe depois que ele termina com sucesso.
+  migrate:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+      target: build
+    working_dir: /app/backend
+    command: ['npx', 'prisma', 'migrate', 'deploy']
+    environment:
+      DATABASE_URL: postgresql://deltask:deltask@postgres:5432/deltask
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    # Chaves e configurações do assistente vêm do seu backend/.env (JWT_SECRET é obrigatório).
+    env_file:
+      - path: backend/.env
+        required: true
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://deltask:deltask@postgres:5432/deltask
+      WEB_ORIGIN: http://localhost:8080
+      TRUST_PROXY: 1
+      # Ollama instalado na sua máquina (Docker Desktop) ou o serviço `ollama` abaixo.
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+    extra_hosts:
+      - 'host.docker.internal:host-gateway'
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  web:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    ports:
+      - '127.0.0.1:8080:8080'
+    depends_on:
+      - api
+    restart: unless-stopped
+
+  # Opcional: Ollama em contêiner (útil no Linux). Suba com `--profile ollama`
+  # e use OLLAMA_BASE_URL=http://ollama:11434. Ver docs/guides/configurar-ia.md.
+  ollama:
+    image: ollama/ollama:latest
+    profiles: ['ollama']
+    volumes:
+      - ollama:/root/.ollama
+    restart: unless-stopped
+
 volumes:
   pgdata:
+  ollama:
