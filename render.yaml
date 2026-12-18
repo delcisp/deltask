@@ -5,7 +5,7 @@ services:
     name: deltask
     runtime: docker
     plan: free
-    region: oregon
+    region: virginia
     dockerfilePath: ./deploy/Dockerfile
     dockerContext: .
     healthCheckPath: /api/v1/health
