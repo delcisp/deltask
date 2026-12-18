@@ -1,0 +1,34 @@
+# Blueprint do Render para a demo online (docs/guides/deploy.md, ADR-017).
+# Plano gratuito: dorme após 15 min sem tráfego. O banco é o Neon (plano gratuito), fora do Render.
+services:
+  - type: web
+    name: deltask
+    runtime: docker
+    plan: free
+    region: oregon
+    dockerfilePath: ./deploy/Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/v1/health
+    # Só publica depois que o CI passa.
+    autoDeployTrigger: checksPass
+    envVars:
+      # Connection string DIRETA do Neon (sem "-pooler"), com ?sslmode=require
+      - key: DATABASE_URL
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: AI_PROVIDER
+        value: gemini
+      - key: GEMINI_MODEL
+        value: gemini-3.1-flash-lite
+      # Demo pública: cota do Gemini dividida entre todos os visitantes.
+      - key: AI_USER_MESSAGES_PER_DAY
+        value: '20'
+      - key: AI_GEMINI_RPM
+        value: '10'
+      - key: AI_GEMINI_RPD
+        value: '400'
+      - key: LOG_LEVEL
+        value: info
