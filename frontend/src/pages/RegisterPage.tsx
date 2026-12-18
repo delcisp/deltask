@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/Button';
 import { Field } from '@/components/ui/Field';
 import { Input } from '@/components/ui/Input';
 import { useAuth } from '@/features/auth/AuthContext';
+import { PublicDemoNotice } from '@/features/auth/PublicDemoNotice';
 import { applyServerErrors } from '@/lib/formErrors';
 import { browserTimeZone } from '@/lib/timezones';
 
@@ -41,6 +42,7 @@ export function RegisterPage() {
           Leva menos de um minuto. Sem cartão, sem custo.
         </p>
       </div>
+      <PublicDemoNotice />
       <form onSubmit={onSubmit} noValidate className="grid gap-4">
         <Field label="Nome" error={errors.name?.message}>
           <Input autoComplete="name" {...form.register('name')} />
