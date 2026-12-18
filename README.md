@@ -1,119 +1,116 @@
 # Deltask
 
-**Intelligent Task Management Platform.** Gerencie suas tarefas por lista, Kanban e calendário, ou converse com o **Deltask AI**, um agente que entende linguagem natural e executa operações reais e autorizadas no sistema.
+**Gerenciador de tarefas com um assistente de IA que executa ações reais, com sua aprovação.** Lista, Kanban, calendário e dashboard, mais o **Deltask AI**: você escreve em português, ele cria, organiza e planeja tarefas, e pede confirmação antes de qualquer coisa destrutiva.
 
-> 🚧 Em desenvolvimento. Fase 2 (fundação): autenticação, usuários, banco e Design System prontos. Próxima: tarefas, Kanban, calendário e dashboard.
+Roda inteiro na sua máquina e **sem custo**: a IA usa Ollama (local), Gemini (plano gratuito) ou Groq (plano gratuito). Nenhuma API paga.
+
+![O assistente cria uma tarefa direto, pede aprovação para excluir outra e mostra os passos que executou](docs/assets/assistente.gif)
+
+<sub>GIF gravado com o modelo simulado dos testes E2E, por isso as respostas são roteirizadas. A interface, a API e o banco são os reais.</sub>
 
 ## Destaques
 
-- Full Stack em TypeScript: React + Vite + Tailwind no frontend, Express + Prisma + PostgreSQL no backend.
-- Agente orquestrador com especialistas (Task, Planning, Priority), function calling com 12 ferramentas, confirmação humana para ações destrutivas e **AI Activity Trace**.
-- **Sem custos de IA:** roda com **Ollama** (local), **Gemini** (plano gratuito) ou **Groq** (plano gratuito). Nenhuma API paga é necessária.
+- **Assistente com confirmação humana.** O modelo escolhe ferramentas; o servidor valida, autoriza e executa. Exclusões e mudanças em lote viram um cartão que só o seu clique aprova, verificado fora do modelo.
+- **AI Activity Trace.** Cada resposta mostra o que foi feito: intenção, ferramentas, resultado e tempo. Mostra fatos, não o raciocínio do modelo.
+- **Orquestração própria, sem framework.** Um orquestrador com especialistas (tarefas, planejamento, prioridade), 12 ferramentas, fallback entre provedores e cotas por provedor e por usuário.
+- **Produto completo.** Autenticação com refresh token rotativo, Kanban com arrastar e teclado, calendário no fuso do usuário, notificações, histórico de alterações, tema claro e escuro, layout de 360 px a desktop.
+- **Qualidade medida.**
+  - 203 testes unitários e de integração, com Postgres real.
+  - E2E com Playwright em 3 tamanhos de tela.
+  - axe sem violações sérias.
+  - p95 abaixo de 50 ms com 10 mil tarefas por usuário.
+  - Detalhes no [relatório de qualidade](docs/quality-report.md).
+
+## Telas
+
+| Dashboard                                                                                            | Kanban                                                                    |
+| ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| ![Dashboard com resumo, produtividade e prioridades](docs/assets/screenshots/dashboard.png)          | ![Kanban com quatro colunas](docs/assets/screenshots/kanban.png)          |
+| **Assistente pedindo aprovação**                                                                     | **Tema escuro**                                                           |
+| ![Cartão de confirmação para excluir uma tarefa](docs/assets/screenshots/assistente-confirmacao.png) | ![Dashboard no tema escuro](docs/assets/screenshots/dashboard-escuro.png) |
+
+Mais telas, incluindo celular: [`docs/assets/screenshots`](docs/assets/screenshots).
+
+## Rodar em 3 comandos (Docker)
+
+Pré-requisito: Docker com Compose.
+
+```bash
+git clone https://github.com/delcisp/deltask.git && cd deltask
+cp backend/.env.example backend/.env   # depois preencha JWT_SECRET (openssl rand -base64 48)
+docker compose up -d --build
+```
+
+Abra http://localhost:8080. Para ter dados de exemplo (precisa de Node.js):
+
+```bash
+npm run seed:demo -- --url=http://localhost:8080   # demo@deltask.local / deltask-demo1
+```
+
+O assistente precisa de um modelo: veja [Configurar a IA](docs/guides/configurar-ia.md). Sem ele, o resto do app funciona normalmente.
+
+## Guias
+
+| Guia                                            | Conteúdo                                                                     |
+| ----------------------------------------------- | ---------------------------------------------------------------------------- |
+| [Instalação](docs/guides/instalacao.md)         | Docker Compose ou modo desenvolvimento, conta demo, problemas comuns         |
+| [Configurar a IA](docs/guides/configurar-ia.md) | Ollama, Gemini e Groq passo a passo, modelos por hardware, limites gratuitos |
+| [Como usar](docs/guides/uso.md)                 | Cada tela e o que o assistente pode fazer                                    |
+| [Demo roteirizada](docs/guides/demo.md)         | Apresentação de 5 minutos, com o que destacar                                |
 
 ## Tecnologias
 
-| Camada    | Stack                                                                                                                           |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| Frontend  | React 19, Vite 8, Tailwind CSS 4, Radix UI (padrão shadcn/ui), React Router 8, TanStack Query 5, React Hook Form, Zod 4, Lucide |
-| Backend   | Node.js 22+, Express 5, Prisma 7, PostgreSQL 17, JWT (jose), bcrypt, helmet, express-rate-limit, pino, Swagger/OpenAPI 3.1      |
-| Contratos | Pacote `@deltask/shared` com schemas Zod usados no backend, no frontend e na geração do OpenAPI                                 |
-| Qualidade | TypeScript 6 strict, ESLint 10, Prettier, Vitest, Supertest, Testing Library, Husky, GitHub Actions, gitleaks                   |
+| Camada    | Stack                                                                                                                 |
+| --------- | --------------------------------------------------------------------------------------------------------------------- |
+| Frontend  | React 19, Vite 8, Tailwind CSS 4, Radix UI (padrão shadcn/ui), React Router, TanStack Query 5, React Hook Form, Zod 4 |
+| Backend   | Node.js 22+, Express 5, Prisma 7, PostgreSQL 17, JWT (jose), bcrypt, helmet, pino, OpenAPI 3.1                        |
+| IA        | Ollama, Gemini API e Groq por uma camada própria de provedores (`LlmProvider`)                                        |
+| Contratos | Pacote `@deltask/shared` com schemas Zod usados no backend, no frontend e no OpenAPI                                  |
+| Qualidade | TypeScript strict, ESLint, Prettier, Vitest, Supertest, Testing Library, Playwright, axe, gitleaks, GitHub Actions    |
+| Execução  | Docker Compose (Postgres, migrations, API e nginx)                                                                    |
 
-## Estrutura
+## Arquitetura
 
 ```
 deltask/
 ├── shared/      # contratos Zod e enums (@deltask/shared)
-├── backend/     # API Express (Modular Monolith: auth, users, ...) + Prisma
+├── backend/     # API: monólito modular (auth, users, tasks, analytics, notifications, history, assistant)
 ├── frontend/    # SPA React + Design System
-└── docs/        # requisitos, arquitetura, banco, API, IA, segurança, ADRs
+├── e2e/         # Playwright + axe, com Ollama simulado
+├── scripts/     # conta demo, screenshots, verificação do bundle
+└── docs/        # requisitos, arquitetura, banco, API, IA, segurança, ADRs, guias
 ```
 
-## Como rodar localmente
+Cada módulo do backend tem domínio, aplicação, infraestrutura e HTTP, e os módulos só se falam pelo `index.ts` uns dos outros (regra do ESLint). As decisões estão registradas em [16 ADRs](docs/decisions/README.md).
 
-Pré-requisitos: **Node.js 22.22+**, **Docker** (para o PostgreSQL) e Git. Nada pago.
+## Desenvolvimento
 
 ```bash
-git clone https://github.com/delcisp/deltask.git
-cd deltask
-npm install                         # instala tudo e gera o cliente do Prisma
-
-docker compose up -d postgres       # PostgreSQL 17 com os bancos deltask e deltask_test
-cp backend/.env.example backend/.env
-# Gere um JWT_SECRET e cole no backend/.env:
-node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
-
-npm run db:migrate                  # aplica as migrations
-npm run dev                         # API em :3333 e web em :5173
+npm install
+docker compose up -d postgres
+cp backend/.env.example backend/.env   # preencha JWT_SECRET
+npm run db:migrate
+npm run dev                            # API em :3333, frontend em :5173, Swagger em :3333/api/docs
 ```
 
-Abra http://localhost:5173 e crie sua conta.
+| Comando                                                     | O que faz                                                                                        |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `npm test`                                                  | Testes de shared, backend (Postgres real, banco `deltask_test`) e frontend. Nenhum chama IA real |
+| `npm run lint`, `npm run typecheck`, `npm run format:check` | Verificações estáticas                                                                           |
+| `npm run build` e `npm run check:bundle`                    | Build e checagem de que nenhuma chave foi parar no frontend                                      |
+| `npm run e2e`                                               | Playwright + axe em 360, 768 e 1280 px (precisa do banco `deltask_e2e`)                          |
+| `npm run bench -w backend`                                  | Teste de carga das consultas (precisa de `BENCH_DATABASE_URL`)                                   |
+| `npm run eval -w backend -- --provider=ollama`              | Avalia um modelo com cerca de 40 pedidos em português                                            |
+| `npm run seed:demo`                                         | Cria a conta demo                                                                                |
+| `node scripts/capture-screenshots.mjs`                      | Regera as imagens deste README                                                                   |
 
-| Endereço                                | O que é                                          |
-| --------------------------------------- | ------------------------------------------------ |
-| http://localhost:5173                   | Aplicação                                        |
-| http://localhost:5173/dev/design-system | Vitrine do Design System (só em desenvolvimento) |
-| http://localhost:3333/api/docs          | Swagger UI da API                                |
-
-## Testes e qualidade
-
-```bash
-npm test             # shared, backend (integração com Postgres real) e frontend
-npm run lint
-npm run typecheck
-npm run build
-```
-
-Os testes do backend usam o banco `deltask_test` (variável `TEST_DATABASE_URL`). Nenhum teste chama provedores de IA.
-
-**E2E e acessibilidade (Playwright + axe).** Fluxos de conta, tarefas, assistente e XSS, mais axe (WCAG 2.1 AA) nos dois temas, em 360, 768 e 1280 px. Sobem sozinhos um Ollama falso, a API e o frontend:
-
-```bash
-docker compose exec postgres createdb -U deltask deltask_e2e   # uma vez
-npx playwright install chromium                                # uma vez
-npm run e2e
-```
-
-**Carga das consultas.** Seed de 5 usuários × 10 mil tarefas e p95 por endpoint (meta: 50 ms), num banco próprio que é apagado:
-
-```bash
-docker compose exec postgres createdb -U deltask deltask_bench   # uma vez
-BENCH_DATABASE_URL=postgresql://deltask:deltask@localhost:5432/deltask_bench npm run bench -w backend
-```
-
-`npm run check:bundle` (depois do build) confere que nenhuma chave ou variável do servidor foi parar no bundle do frontend.
-
-## Configurar a IA (sem custo)
-
-O assistente funciona com **Ollama** (local), **Gemini** (chave gratuita) ou **Groq** (plano gratuito). O resto do app funciona sem nenhum deles.
-
-**Ollama (padrão):**
-
-```bash
-# 1. Instale pelo site oficial (ollama.com/download) e baixe um modelo com suporte a ferramentas
-ollama pull qwen3.5:9b
-ollama show qwen3.5:9b      # "tools" precisa aparecer em Capabilities
-# 2. No backend/.env
-AI_PROVIDER=ollama
-OLLAMA_MODEL=qwen3.5:9b
-```
-
-**Gemini:** crie uma chave em aistudio.google.com (sem cartão) e use `AI_PROVIDER=gemini` e `GEMINI_API_KEY=...`. No plano gratuito, o Google pode usar o conteúdo para melhorar os produtos dele: não use dados sensíveis reais.
-
-**Reserva:** `AI_FALLBACK_PROVIDER=gemini` (ou `ollama`, `groq`) responde quando o principal está fora do ar ou sem cota.
-
-**Avaliar um modelo** (cerca de 40 pedidos em português, sem tocar nas suas tarefas):
-
-```bash
-npm run eval -w backend -- --provider=ollama
-npm run eval -w backend -- --provider=gemini --yes   # gasta ~120 requisições da cota
-```
-
-O critério para adotar um modelo como padrão é acertar pelo menos 90%. Limites gratuitos, hardware recomendado e todas as variáveis estão em [`docs/ai-providers.md`](docs/ai-providers.md).
+Detalhes de E2E, bench e avaliação de modelos estão em [Instalação](docs/guides/instalacao.md), no [relatório de qualidade](docs/quality-report.md) e em [Configurar a IA](docs/guides/configurar-ia.md).
 
 ## Documentação
 
-O planejamento técnico completo está em [`docs/`](docs/README.md): requisitos, arquitetura, banco de dados, API, agentes de IA, provedores gratuitos, segurança, Design System, roadmap e ADRs.
+- [`docs/`](docs/README.md): requisitos, arquitetura, banco, API, agentes de IA, provedores gratuitos, segurança e Design System.
+- [Relatório de qualidade](docs/quality-report.md): segurança, desempenho, acessibilidade e E2E.
+- [Avaliação de hospedagem gratuita](docs/hospedagem.md).
 
 ## Licença
 

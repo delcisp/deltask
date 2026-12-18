@@ -1,6 +1,6 @@
 # Deltask: Planejamento técnico (Fase 1), versão sem custos de IA
 
-Status: **aguardando aprovação** para iniciar a Fase 2 (Fundação).
+Status: Fases 1 a 5 concluídas; Fase 6 (Entrega) em revisão. Este índice começou como o planejamento da Fase 1.
 
 Esta versão substitui o planejamento anterior, que usava a API paga da OpenAI. A arquitetura geral, o banco, a segurança da sessão e o Design System foram reaproveitados. A parte de IA foi refeita para rodar de graça com Ollama, Gemini (plano gratuito) e Groq.
 
@@ -15,8 +15,10 @@ Esta versão substitui o planejamento anterior, que usava a API paga da OpenAI. 
 | [security.md](security.md)             | Ameaças e controles da API, da sessão e do agente; segredos, logs, privacidade e checklist de testes                                                                                |
 | [design-system.md](design-system.md)   | Identidade visual, tokens com contraste verificado, componentes e telas                                                                                                             |
 | [roadmap.md](roadmap.md)               | Fases 2 a 6, dependências, riscos, custos (zero) e critérios de aceitação                                                                                                           |
-| [decisions/](decisions/README.md)      | ADRs 001–015                                                                                                                                                                        |
+| [decisions/](decisions/README.md)      | ADRs 001–016                                                                                                                                                                        |
 | [quality-report.md](quality-report.md) | Relatório de qualidade da Fase 5: segurança, desempenho, acessibilidade e E2E                                                                                                       |
+| [guides/](guides/instalacao.md)        | Guias de instalação, configuração da IA, uso e demo roteirizada                                                                                                                     |
+| [hospedagem.md](hospedagem.md)         | Avaliação de hospedagem gratuita (proposta)                                                                                                                                         |
 
 ## O que mudou em relação ao plano anterior
 
