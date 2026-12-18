@@ -15,10 +15,10 @@ Esta versão substitui o planejamento anterior, que usava a API paga da OpenAI. 
 | [security.md](security.md)             | Ameaças e controles da API, da sessão e do agente; segredos, logs, privacidade e checklist de testes                                                                                |
 | [design-system.md](design-system.md)   | Identidade visual, tokens com contraste verificado, componentes e telas                                                                                                             |
 | [roadmap.md](roadmap.md)               | Fases 2 a 6, dependências, riscos, custos (zero) e critérios de aceitação                                                                                                           |
-| [decisions/](decisions/README.md)      | ADRs 001–016                                                                                                                                                                        |
+| [decisions/](decisions/README.md)      | ADRs 001–017                                                                                                                                                                        |
 | [quality-report.md](quality-report.md) | Relatório de qualidade da Fase 5: segurança, desempenho, acessibilidade e E2E                                                                                                       |
-| [guides/](guides/instalacao.md)        | Guias de instalação, configuração da IA, uso e demo roteirizada                                                                                                                     |
-| [hospedagem.md](hospedagem.md)         | Avaliação de hospedagem gratuita (proposta)                                                                                                                                         |
+| [guides/](guides/instalacao.md)        | Guias de instalação, configuração da IA, uso, demo roteirizada e deploy                                                                                                             |
+| [hospedagem.md](hospedagem.md)         | Avaliação de hospedagem gratuita (decidido: Render + Neon)                                                                                                                          |
 
 ## O que mudou em relação ao plano anterior
 

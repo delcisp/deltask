@@ -18,5 +18,6 @@
 | [014](ADR-014-ajustes-da-fase-4.md)             | Ajustes de implementação do assistente                  | Aceito              |
 | [015](ADR-015-ajustes-da-fase-5.md)             | Decisões da Fase 5 (qualidade)                          | Aceito              |
 | [016](ADR-016-entrega-docker-e-demo.md)         | Docker Compose completo, conta demo e hospedagem adiada | Aceito              |
+| [017](ADR-017-demo-online-conteiner-unico.md)   | Demo online em contêiner único (Render + Neon)          | Aceito              |
 
 Formato: Contexto → Alternativas → Decisão → Consequências. Um ADR aceito não é editado; mudanças geram um ADR novo que o substitui.

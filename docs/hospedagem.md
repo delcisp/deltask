@@ -1,6 +1,6 @@
 # Avaliação de hospedagem gratuita (Fase 6)
 
-> **Status: proposta, aguardando sua decisão.** Nada foi contratado nem publicado. Pesquisa feita em 18/12/2026; planos gratuitos mudam sem aviso.
+> **Status: decidido em 18/12/2026, Opção B.** A preparação está no [ADR-017](decisions/ADR-017-demo-online-conteiner-unico.md) e o passo a passo em [`guides/deploy.md`](guides/deploy.md). Nada foi contratado nem publicado por mim. Pesquisa feita em 18/12/2026; planos gratuitos mudam sem aviso.
 
 ## O que um deploy público do Deltask precisa
 
