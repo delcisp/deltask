@@ -15,7 +15,7 @@ Você vai criar três contas gratuitas, nenhuma pede cartão. Guarde as chaves s
 
 1. Crie uma conta em [neon.com](https://neon.com) e um projeto novo:
    - **Postgres:** versão 17.
-   - **Região:** AWS US East 1 (N. Virginia), a mesma do Render no `render.yaml` (`virginia`). Banco e serviço na mesma região evitam somar atraso em cada consulta.
+   - **Região:** AWS US East 2 (Ohio), a mesma do Render no `render.yaml` (`ohio`). Banco e serviço na mesma região evitam somar atraso em cada consulta.
 2. No painel do projeto, clique em **Connect**.
 3. **Desligue "Connection pooling"**. As migrations precisam da conexão direta: o host não pode ter `-pooler`.
 4. Copie a connection string. Ela termina em `?sslmode=require`; mantenha assim.
