@@ -55,6 +55,7 @@
     },
     "@axe-core/playwright": {
       "playwright-core": "1.63.0"
-    }
+    },
+    "mysql2": "3.27.0"
   }
 }
